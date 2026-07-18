@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 
 const DEFAULT_TRACK_COUNT = 500;
 const MEASURE_COUNT = 96;
@@ -11,7 +11,7 @@ interface PlaylistPanelProps {
 }
 
 export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
-  const [trackHeight, setTrackHeight] = useState(DEFAULT_TRACK_HEIGHT);
+  const [trackHeights, setTrackHeights] = useState<Record<number, number>>({});
   const tracks = useMemo(
     () =>
       Array.from({ length: DEFAULT_TRACK_COUNT }, (_, index) => {
@@ -28,16 +28,22 @@ export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
 
   const measures = useMemo(() => Array.from({ length: MEASURE_COUNT }, (_, index) => index + 1), []);
 
-  const startTrackResize = (pointerDownEvent: React.PointerEvent<HTMLButtonElement>) => {
+  const getTrackHeight = (trackNumber: number) => trackHeights[trackNumber] ?? DEFAULT_TRACK_HEIGHT;
+
+  const startTrackResize = (pointerDownEvent: React.PointerEvent<HTMLButtonElement>, trackNumber: number) => {
     pointerDownEvent.preventDefault();
 
     const startY = pointerDownEvent.clientY;
-    const startHeight = trackHeight;
+    const startHeight = getTrackHeight(trackNumber);
 
     const resizeTrack = (pointerMoveEvent: PointerEvent) => {
       const nextHeight = startHeight + pointerMoveEvent.clientY - startY;
+      const clampedHeight = Math.min(MAX_TRACK_HEIGHT, Math.max(MIN_TRACK_HEIGHT, nextHeight));
 
-      setTrackHeight(Math.min(MAX_TRACK_HEIGHT, Math.max(MIN_TRACK_HEIGHT, nextHeight)));
+      setTrackHeights((currentHeights) => ({
+        ...currentHeights,
+        [trackNumber]: clampedHeight
+      }));
     };
 
     const stopResize = () => {
@@ -52,7 +58,7 @@ export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
   return (
     <section className="playlist-panel" aria-label="Playlist">
       <div className="playlist-scroll" role="region" aria-label="Playlist tracks and timeline" tabIndex={0}>
-        <div className="playlist-grid" style={{ "--track-height": `${trackHeight}px` } as React.CSSProperties}>
+        <div className="playlist-grid">
           <div className="playlist-corner">
             <span>Tracks</span>
           </div>
@@ -66,27 +72,31 @@ export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
           </div>
 
           {tracks.map((track) => (
-            <div className="playlist-track-header" key={track.id}>
-              <span className="track-color-strip" aria-hidden="true" />
-              <span className="track-number">{track.number}</span>
-              <span className="track-name">{track.name}</span>
-              <span className="track-control-placeholders" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-                <span />
-              </span>
-              <button
-                className="track-resize-handle"
-                type="button"
-                aria-label={`Resize ${track.name}`}
-                onPointerDown={startTrackResize}
-              />
-            </div>
-          ))}
+            <div
+              className="playlist-track-row"
+              key={track.id}
+              style={{ "--track-height": `${getTrackHeight(track.number)}px` } as CSSProperties}
+            >
+              <div className="playlist-track-header">
+                <span className="track-color-strip" aria-hidden="true" />
+                <span className="track-number">{track.number}</span>
+                <span className="track-name">{track.name}</span>
+                <span className="track-control-placeholders" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <button
+                  className="track-resize-handle"
+                  type="button"
+                  aria-label={`Resize ${track.name}`}
+                  onPointerDown={(event) => startTrackResize(event, track.number)}
+                />
+              </div>
 
-          {tracks.map((track) => (
-            <div className="playlist-track-lane" aria-label={`${track.name} arrangement lane`} key={`${track.id}-lane`} />
+              <div className="playlist-track-lane" aria-label={`${track.name} arrangement lane`} />
+            </div>
           ))}
         </div>
       </div>
