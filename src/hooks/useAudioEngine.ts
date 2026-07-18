@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isTrackAudible } from "../state/playback";
 import { pitchToFrequency } from "../state/project";
 import type { ProjectState, Track } from "../types/project";
 import type { MetronomeType } from "../types/ui";
@@ -140,7 +141,7 @@ export function useAudioEngine(project: ProjectState, metronome: MetronomeSettin
 
     currentProject.tracks.forEach((track) => {
       const step = track.steps[patternStepIndex];
-      const audible = !track.muted && (!hasSolo || track.solo);
+      const audible = isTrackAudible(track) && (!hasSolo || track.solo);
 
       if (audible && step?.active) {
         playTone(context, track, pitchToFrequency(step.pitch));

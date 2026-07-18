@@ -9,6 +9,7 @@ import type {
 
 export const NOTE_NAMES = ["C", "D", "E", "F", "G", "A", "B"];
 export const TOTAL_STEPS = 16;
+export const DEFAULT_PROJECT_TRACK_COUNT = 500;
 
 const trackColors: TrackColor[] = ["cyan", "green", "amber", "violet", "rose"];
 
@@ -17,6 +18,13 @@ const seedPatterns: Record<string, number[]> = {
   "Glass Keys": [0, 3, 6, 10, 14],
   "Warm Bass": [0, 8]
 };
+
+function withTrackNumbers(tracks: Track[]): Track[] {
+  return tracks.map((track, index) => ({
+    ...track,
+    number: index + 1
+  }));
+}
 
 export function createSteps(trackName: string, octave: number): SequencerStep[] {
   const activeSteps = new Set(seedPatterns[trackName] ?? []);
@@ -33,6 +41,7 @@ export function createTrack(index: number, name = `Track ${index + 1}`): Track {
 
   return {
     id: crypto.randomUUID(),
+    number: index + 1,
     name,
     color: trackColors[index % trackColors.length],
     muted: false,
@@ -49,11 +58,7 @@ export function createDefaultProject(): ProjectState {
     tempo: 112,
     bars: 1,
     stepsPerBar: 16,
-    tracks: [
-      createTrack(0, "Kick Pulse"),
-      createTrack(1, "Glass Keys"),
-      createTrack(2, "Warm Bass")
-    ],
+    tracks: Array.from({ length: DEFAULT_PROJECT_TRACK_COUNT }, (_, index) => createTrack(index)),
     updatedAt: new Date().toISOString()
   };
 }
@@ -75,13 +80,53 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
     case "add-track":
       return withUpdate({
         ...project,
-        tracks: [...project.tracks, createTrack(project.tracks.length)]
+        tracks: withTrackNumbers([...project.tracks, createTrack(project.tracks.length)])
       });
+    case "clone-track": {
+      const trackIndex = project.tracks.findIndex((track) => track.id === operation.trackId);
+
+      if (trackIndex < 0) {
+        return project;
+      }
+
+      const trackToClone = project.tracks[trackIndex];
+      const clonedTrack: Track = {
+        ...trackToClone,
+        id: crypto.randomUUID(),
+        name: `${trackToClone.name} copy`,
+        steps: trackToClone.steps.map((step) => ({ ...step, id: crypto.randomUUID() }))
+      };
+
+      return withUpdate({
+        ...project,
+        tracks: withTrackNumbers([
+          ...project.tracks.slice(0, trackIndex + 1),
+          clonedTrack,
+          ...project.tracks.slice(trackIndex + 1)
+        ])
+      });
+    }
+    case "insert-track-after": {
+      const trackIndex = project.tracks.findIndex((track) => track.id === operation.trackId);
+
+      if (trackIndex < 0) {
+        return project;
+      }
+
+      return withUpdate({
+        ...project,
+        tracks: withTrackNumbers([
+          ...project.tracks.slice(0, trackIndex + 1),
+          createTrack(project.tracks.length),
+          ...project.tracks.slice(trackIndex + 1)
+        ])
+      });
+    }
     case "remove-track":
       return withUpdate({
         ...project,
         tracks: project.tracks.length > 1
-          ? project.tracks.filter((track) => track.id !== operation.trackId)
+          ? withTrackNumbers(project.tracks.filter((track) => track.id !== operation.trackId))
           : project.tracks
       });
     case "rename-track":
@@ -89,6 +134,13 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
         ...project,
         tracks: project.tracks.map((track) =>
           track.id === operation.trackId ? { ...track, name: operation.name } : track
+        )
+      });
+    case "set-track-color":
+      return withUpdate({
+        ...project,
+        tracks: project.tracks.map((track) =>
+          track.id === operation.trackId ? { ...track, color: operation.color } : track
         )
       });
     case "toggle-mute":
@@ -141,10 +193,12 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
 export function normalizeProject(project: ProjectState): ProjectState {
   return {
     ...project,
-    tracks: project.tracks.map((track) => ({
+    tracks: withTrackNumbers(project.tracks.map((track, index) => ({
       ...track,
+      number: track.number ?? index + 1,
+      muted: track.muted ?? false,
       solo: track.solo ?? false
-    }))
+    })))
   };
 }
 

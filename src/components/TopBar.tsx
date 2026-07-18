@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { HintContent } from "../types/hint";
 import type { PresenceUser } from "../types/project";
 import { METRONOME_TYPES, SNAP_OPTIONS, type MetronomeType, type SnapOption } from "../types/ui";
 
 interface TopBarProps {
   activeStep: number;
+  hint: HintContent;
   isPlaying: boolean;
   metronomeEnabled: boolean;
   metronomeType: MetronomeType;
@@ -23,10 +25,13 @@ interface TopBarProps {
   onMetronomeTypeChange: (type: MetronomeType) => void;
   onSnapChange: (snap: SnapOption) => void;
   onTempoChange: (tempo: number) => void;
+  onHint: (hint: HintContent) => void;
+  onHintClear: () => void;
 }
 
 export function TopBar({
   activeStep,
+  hint,
   isPlaying,
   metronomeEnabled,
   metronomeType,
@@ -45,7 +50,9 @@ export function TopBar({
   onMetronomeEnabledChange,
   onMetronomeTypeChange,
   onSnapChange,
-  onTempoChange
+  onTempoChange,
+  onHint,
+  onHintClear
 }: TopBarProps) {
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [metronomeMenuOpen, setMetronomeMenuOpen] = useState(false);
@@ -62,7 +69,11 @@ export function TopBar({
   const position = positionMode === "time" ? timePosition : musicalPosition;
   const positionLabel = positionMode === "time" ? "M:S:CS" : "B:S:T";
   const onlinePresence = presence.filter((user) => user.online);
-  const scrubberPosition = `${Math.min(96, 8 + activeStep * 4)}%`;
+  const hintEvents = (nextHint: HintContent) => ({
+    onFocus: () => onHint(nextHint),
+    onMouseEnter: () => onHint(nextHint),
+    onMouseLeave: onHintClear
+  });
 
   useEffect(() => {
     if (!fileMenuOpen && !metronomeMenuOpen) {
@@ -110,6 +121,10 @@ export function TopBar({
           <div>
             <strong>GroupMix</strong>
             <span>{projectName} *</span>
+            <div className="hint-panel" aria-live="polite">
+              <span>{hint.title}</span>
+              {hint.detail ? <small>{hint.detail}</small> : null}
+            </div>
           </div>
         </div>
         <nav className="menu-row" aria-label="Application menu">
@@ -120,6 +135,7 @@ export function TopBar({
                 setMetronomeMenuOpen(false);
                 setFileMenuOpen((open) => !open);
               }}
+              {...hintEvents({ title: "File", detail: "Create, open, and save GroupMix projects." })}
             >
               File
             </button>
@@ -141,7 +157,7 @@ export function TopBar({
             ) : null}
           </div>
           {["Edit", "Add", "Patterns", "View", "Options", "Tools", "Help"].map((item) => (
-            <button type="button" key={item}>
+            <button type="button" key={item} {...hintEvents({ title: item, detail: `${item} menu.` })}>
               {item}
             </button>
           ))}
@@ -150,19 +166,19 @@ export function TopBar({
 
       <section className="transport-zone" aria-label="Transport controls">
         <div className="knob-pair" aria-label="Master controls">
-          <label className="rotary-control">
+          <label className="rotary-control" {...hintEvents({ title: "Volume", detail: "Master output level." })}>
             <input type="range" min="0" max="100" defaultValue="78" aria-label="Main Volume" />
             <span className="knob-face" style={{ "--knob-angle": "94deg" } as CSSProperties} />
             <strong>VOL</strong>
           </label>
-          <label className="rotary-control">
+          <label className="rotary-control" {...hintEvents({ title: "Pitch", detail: "Master pitch adjustment." })}>
             <input type="range" min="-12" max="12" defaultValue="0" aria-label="Master Pitch" />
             <span className="knob-face pitch" style={{ "--knob-angle": "0deg" } as CSSProperties} />
             <strong>PITCH</strong>
           </label>
         </div>
 
-        <div className="mode-stack" aria-label="Playback mode">
+        <div className="mode-stack" aria-label="Playback mode" {...hintEvents({ title: "Playback Mode", detail: "Switch between Pattern and Song mode." })}>
           <button className="mode-button active" type="button">
             PAT
           </button>
@@ -178,17 +194,31 @@ export function TopBar({
           disabled={isPlaying}
           title="Play"
           aria-label="Play"
+          {...hintEvents({ title: "Play", detail: "Start playback." })}
         >
           {"\u25b6"}
         </button>
-        <button className="transport-button" type="button" onClick={onStop} title="Stop" aria-label="Stop">
+        <button
+          className="transport-button"
+          type="button"
+          onClick={onStop}
+          title="Stop"
+          aria-label="Stop"
+          {...hintEvents({ title: "Stop", detail: "Stop playback and return to the beginning." })}
+        >
           {"\u25a0"}
         </button>
-        <button className="transport-button record" type="button" title="Record" aria-label="Record">
+        <button
+          className="transport-button record"
+          type="button"
+          title="Record"
+          aria-label="Record"
+          {...hintEvents({ title: "Record", detail: "Recording is planned for a future milestone." })}
+        >
           {"\u25cf"}
         </button>
 
-        <label className="bpm-control">
+        <label className="bpm-control" {...hintEvents({ title: "Tempo", detail: `${tempo} BPM. Click or scroll to change tempo.` })}>
           <input
             type="number"
             min="50"
@@ -206,6 +236,7 @@ export function TopBar({
             title="Metronome"
             aria-label={`Metronome: ${metronomeType}`}
             aria-pressed={metronomeEnabled}
+            {...hintEvents({ title: "Metronome", detail: `${metronomeType}. Click to toggle; right-click to choose sound.` })}
             onClick={() => {
               setMetronomeMenuOpen(false);
               onMetronomeEnabledChange(!metronomeEnabled);
@@ -240,7 +271,7 @@ export function TopBar({
           ) : null}
         </div>
 
-        <label className="snap-control">
+        <label className="snap-control" {...hintEvents({ title: "Snap", detail: `${snap}. Controls timeline grid snapping.` })}>
           <span>SNAP</span>
           <select value={snap} onChange={(event) => onSnapChange(event.target.value as SnapOption)} aria-label="Snap">
             {SNAP_OPTIONS.map((option) => (
@@ -258,6 +289,7 @@ export function TopBar({
             positionMode === "time" ? "bar step tick" : "minutes seconds centiseconds"
           }`}
           title={`Click to switch to ${positionMode === "time" ? "Bar/Step/Tick" : "time"} display`}
+          {...hintEvents({ title: "Song Position", detail: `Current position: ${position} ${positionLabel}. Click to change display mode.` })}
           onClick={() => setPositionMode((mode) => (mode === "time" ? "musical" : "time"))}
         >
           <strong>{position}</strong>
@@ -266,7 +298,7 @@ export function TopBar({
       </section>
 
       <section className="session-zone" aria-label="Collaborators">
-        <div className="collaborator-stack">
+        <div className="collaborator-stack" {...hintEvents({ title: "Collaborators", detail: `${onlinePresence.length} collaborators connected.` })}>
           <strong>{onlinePresence.length} collaborators</strong>
           <div className="avatar-row">
             {presence.slice(0, 4).map((user) => (
@@ -278,19 +310,12 @@ export function TopBar({
         </div>
       </section>
 
-      <section className="song-scrubber" aria-label="Song overview scrubber">
+      <section className="song-scrubber" aria-label="Song overview scrubber" {...hintEvents({ title: "Song Overview", detail: "Overview of arranged content. Empty projects show no clips." })}>
         <button className="scrubber-back-button" type="button" title="Jump backward" aria-label="Jump backward">
           {"\u2039"}
         </button>
         <div className="scrubber-overview" role="img" aria-label="Song arrangement overview">
           <div className="scrubber-selection" />
-          <span className="scrubber-playhead" style={{ left: scrubberPosition }} />
-          <span className="scrubber-lane lane-1" />
-          <span className="scrubber-lane lane-2" />
-          <span className="scrubber-lane lane-3" />
-          <span className="scrubber-lane lane-4" />
-          <span className="scrubber-lane lane-5" />
-          <span className="scrubber-lane lane-6" />
         </div>
       </section>
     </header>

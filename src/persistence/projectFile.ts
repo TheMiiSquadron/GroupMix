@@ -1,4 +1,5 @@
 import type { ProjectState } from "../types/project";
+import { normalizeProject } from "../state/project";
 
 const FILE_FORMAT_VERSION = 1;
 
@@ -27,5 +28,5 @@ export function parseProjectFile(contents: string): ProjectState {
     throw new Error("This is not a supported GroupMix project file.");
   }
 
-  return parsed.project;
+  return normalizeProject(parsed.project);
 }

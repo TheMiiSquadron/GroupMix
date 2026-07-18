@@ -8,6 +8,7 @@ export interface SequencerStep {
 
 export interface Track {
   id: string;
+  number: number;
   name: string;
   color: TrackColor;
   muted: boolean;
@@ -39,8 +40,11 @@ export type ProjectOperation =
   | { type: "replace-project"; project: ProjectState }
   | { type: "set-tempo"; tempo: number }
   | { type: "add-track" }
+  | { type: "clone-track"; trackId: string }
+  | { type: "insert-track-after"; trackId: string }
   | { type: "remove-track"; trackId: string }
   | { type: "rename-track"; trackId: string; name: string }
+  | { type: "set-track-color"; trackId: string; color: TrackColor }
   | { type: "toggle-mute"; trackId: string }
   | { type: "toggle-solo"; trackId: string }
   | { type: "toggle-step"; trackId: string; stepId: string }
