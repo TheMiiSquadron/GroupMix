@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { PlaylistPanel } from "./components/PlaylistPanel";
+import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
 import {
   isDesktopRuntime,
@@ -110,7 +111,6 @@ export default function App() {
         isPlaying={transport.isPlaying}
         presence={presence}
         projectName={project.name}
-        syncConnected={sync.connected}
         tempo={project.tempo}
         onNewProject={createNewProject}
         onOpenProject={openProject}
@@ -121,6 +121,7 @@ export default function App() {
         onTempoChange={(tempo) => dispatchSynced({ type: "set-tempo", tempo })}
       />
       <PlaylistPanel persistenceError={persistenceError} />
+      <StatusBar collaboratorCount={presence.filter((user) => user.online).length} />
     </main>
   );
 }

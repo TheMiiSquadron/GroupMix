@@ -6,7 +6,6 @@ interface TopBarProps {
   isPlaying: boolean;
   presence: PresenceUser[];
   projectName: string;
-  syncConnected: boolean;
   tempo: number;
   canUseNativeFiles: boolean;
   onPlay: () => void;
@@ -23,7 +22,6 @@ export function TopBar({
   isPlaying,
   presence,
   projectName,
-  syncConnected,
   tempo,
   canUseNativeFiles,
   onPlay,
@@ -39,6 +37,7 @@ export function TopBar({
     (activeStep % 4) * 15
   ).padStart(2, "0")}`;
   const onlinePresence = presence.filter((user) => user.online);
+  const scrubberPosition = `${Math.min(96, 8 + activeStep * 4)}%`;
 
   return (
     <header className="top-shell">
@@ -141,15 +140,7 @@ export function TopBar({
         </div>
       </section>
 
-      <section className="session-zone" aria-label="Session status">
-        <div className="status-pill">
-          <span className="status-dot saved" />
-          Saved
-        </div>
-        <div className="status-pill">
-          <span className={syncConnected ? "status-dot connected" : "status-dot local"} />
-          {syncConnected ? "Connected" : "Local"}
-        </div>
+      <section className="session-zone" aria-label="Collaborators">
         <div className="collaborator-stack">
           <strong>{onlinePresence.length} collaborators</strong>
           <div className="avatar-row">
@@ -162,12 +153,20 @@ export function TopBar({
         </div>
       </section>
 
-      <section className="micro-strip" aria-label="Quick controls">
-        <div className="micro-buttons">
-          <button type="button">{"\u21ba"}</button>
-          <button type="button">{"\u25cc"}</button>
+      <section className="song-scrubber" aria-label="Song overview scrubber">
+        <button className="scrubber-back-button" type="button" title="Jump backward" aria-label="Jump backward">
+          {"\u2039"}
+        </button>
+        <div className="scrubber-overview" role="img" aria-label="Song arrangement overview">
+          <div className="scrubber-selection" />
+          <span className="scrubber-playhead" style={{ left: scrubberPosition }} />
+          <span className="scrubber-lane lane-1" />
+          <span className="scrubber-lane lane-2" />
+          <span className="scrubber-lane lane-3" />
+          <span className="scrubber-lane lane-4" />
+          <span className="scrubber-lane lane-5" />
+          <span className="scrubber-lane lane-6" />
         </div>
-        <input className="level-slider" type="range" min="0" max="100" defaultValue="44" aria-label="Preview level" />
       </section>
     </header>
   );
