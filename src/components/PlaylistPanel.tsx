@@ -12,8 +12,11 @@ const MAX_MEASURE_WIDTH = 240;
 const HORIZONTAL_ZOOM_SENSITIVITY = 0.0018;
 
 interface PlaylistPanelProps {
+  activeStep: number;
+  onSeek: (step: number) => void;
   persistenceError: string | null;
   snap: SnapOption;
+  stepsPerBar: number;
 }
 
 const SNAP_GRID_DIVISOR: Record<SnapOption, number> = {
@@ -33,8 +36,9 @@ const SNAP_GRID_DIVISOR: Record<SnapOption, number> = {
   Bar: 1
 };
 
-export function PlaylistPanel({ persistenceError, snap }: PlaylistPanelProps) {
+export function PlaylistPanel({ activeStep, onSeek, persistenceError, snap, stepsPerBar }: PlaylistPanelProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const panStartRef = useRef({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
   const [trackHeights, setTrackHeights] = useState<Record<number, number>>({});
   const [measureWidth, setMeasureWidth] = useState(DEFAULT_MEASURE_WIDTH);
@@ -55,6 +59,8 @@ export function PlaylistPanel({ persistenceError, snap }: PlaylistPanelProps) {
 
   const measures = useMemo(() => Array.from({ length: MEASURE_COUNT }, (_, index) => index + 1), []);
   const snapWidth = Math.max(4, measureWidth / SNAP_GRID_DIVISOR[snap]);
+  const playheadLeft = measureWidth * (activeStep / Math.max(1, stepsPerBar));
+  const maxStep = MEASURE_COUNT * stepsPerBar;
 
   const getTrackHeight = (trackNumber: number) => trackHeights[trackNumber] ?? DEFAULT_TRACK_HEIGHT;
 
@@ -154,6 +160,44 @@ export function PlaylistPanel({ persistenceError, snap }: PlaylistPanelProps) {
     window.addEventListener("pointerup", stopResize);
   };
 
+  const seekFromPointer = (clientX: number) => {
+    const gridElement = gridRef.current;
+
+    if (!gridElement) {
+      return;
+    }
+
+    const gridRect = gridElement.getBoundingClientRect();
+    const headerWidth = Number.parseFloat(getComputedStyle(gridElement).getPropertyValue("--track-header-width"));
+    const timelineX = clientX - gridRect.left - headerWidth;
+    const rawStep = (timelineX / measureWidth) * stepsPerBar;
+    const nextStep = Math.min(maxStep, Math.max(0, Math.round(rawStep)));
+
+    onSeek(nextStep);
+  };
+
+  const startPlayheadDrag = (pointerDownEvent: React.PointerEvent<HTMLButtonElement>) => {
+    if (pointerDownEvent.button !== 0) {
+      return;
+    }
+
+    pointerDownEvent.preventDefault();
+    pointerDownEvent.stopPropagation();
+    seekFromPointer(pointerDownEvent.clientX);
+
+    const dragPlayhead = (pointerMoveEvent: PointerEvent) => {
+      seekFromPointer(pointerMoveEvent.clientX);
+    };
+
+    const stopDragging = () => {
+      window.removeEventListener("pointermove", dragPlayhead);
+      window.removeEventListener("pointerup", stopDragging);
+    };
+
+    window.addEventListener("pointermove", dragPlayhead);
+    window.addEventListener("pointerup", stopDragging);
+  };
+
   return (
     <section className="playlist-panel" aria-label="Playlist">
       <div
@@ -172,9 +216,11 @@ export function PlaylistPanel({ persistenceError, snap }: PlaylistPanelProps) {
       >
         <div
           className="playlist-grid"
+          ref={gridRef}
           style={
             {
               "--measure-width": `${measureWidth}px`,
+              "--playhead-left": `${playheadLeft}px`,
               "--snap-width": `${snapWidth}px`
             } as CSSProperties
           }
@@ -190,6 +236,13 @@ export function PlaylistPanel({ persistenceError, snap }: PlaylistPanelProps) {
               </div>
             ))}
           </div>
+
+          <button
+            className="playlist-playhead"
+            type="button"
+            aria-label="Drag playhead"
+            onPointerDown={startPlayheadDrag}
+          />
 
           {tracks.map((track) => (
             <div

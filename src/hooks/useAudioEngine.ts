@@ -111,9 +111,19 @@ export function useAudioEngine(project: ProjectState, metronome: MetronomeSettin
     setIsPlaying(false);
   }, []);
 
+  const pause = useCallback(() => {
+    if (intervalRef.current !== null) {
+      window.clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
+    setIsPlaying(false);
+  }, []);
+
   const tick = useCallback(() => {
     const currentProject = projectRef.current;
     const stepIndex = stepRef.current;
+    const patternStepIndex = stepIndex % currentProject.stepsPerBar;
     const context = contextRef.current;
 
     if (!context) {
@@ -124,12 +134,12 @@ export function useAudioEngine(project: ProjectState, metronome: MetronomeSettin
     const stepsPerBeat = Math.max(1, Math.round(currentProject.stepsPerBar / 4));
     const metronomeSettings = metronomeRef.current;
 
-    if (metronomeSettings.enabled && stepIndex % stepsPerBeat === 0) {
-      playMetronome(context, metronomeSettings.type, stepIndex === 0);
+    if (metronomeSettings.enabled && patternStepIndex % stepsPerBeat === 0) {
+      playMetronome(context, metronomeSettings.type, patternStepIndex === 0);
     }
 
     currentProject.tracks.forEach((track) => {
-      const step = track.steps[stepIndex];
+      const step = track.steps[patternStepIndex];
       const audible = !track.muted && (!hasSolo || track.solo);
 
       if (audible && step?.active) {
@@ -138,7 +148,14 @@ export function useAudioEngine(project: ProjectState, metronome: MetronomeSettin
     });
 
     setActiveStep(stepIndex);
-    stepRef.current = (stepIndex + 1) % currentProject.stepsPerBar;
+    stepRef.current = stepIndex + 1;
+  }, []);
+
+  const seek = useCallback((step: number) => {
+    const nextStep = Math.max(0, Math.floor(step));
+
+    stepRef.current = nextStep;
+    setActiveStep(nextStep);
   }, []);
 
   const play = useCallback(async () => {
@@ -173,7 +190,9 @@ export function useAudioEngine(project: ProjectState, metronome: MetronomeSettin
   return {
     activeStep,
     isPlaying,
+    pause,
     play,
+    seek,
     stop
   };
 }

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PresenceUser } from "../types/project";
 import { METRONOME_TYPES, SNAP_OPTIONS, type MetronomeType, type SnapOption } from "../types/ui";
 
@@ -10,6 +10,7 @@ interface TopBarProps {
   presence: PresenceUser[];
   projectName: string;
   snap: SnapOption;
+  stepsPerBar: number;
   tempo: number;
   canUseNativeFiles: boolean;
   onPlay: () => void;
@@ -32,6 +33,7 @@ export function TopBar({
   presence,
   projectName,
   snap,
+  stepsPerBar,
   tempo,
   canUseNativeFiles,
   onPlay,
@@ -47,11 +49,56 @@ export function TopBar({
 }: TopBarProps) {
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [metronomeMenuOpen, setMetronomeMenuOpen] = useState(false);
-  const position = `0:${String(Math.floor(activeStep / 4)).padStart(2, "0")}:${String(
+  const [positionMode, setPositionMode] = useState<"time" | "musical">("time");
+  const fileMenuRef = useRef<HTMLDivElement | null>(null);
+  const metronomeMenuRef = useRef<HTMLDivElement | null>(null);
+  const timePosition = `0:${String(Math.floor(activeStep / 4)).padStart(2, "0")}:${String(
     (activeStep % 4) * 15
   ).padStart(2, "0")}`;
+  const bar = Math.floor(activeStep / stepsPerBar) + 1;
+  const step = (activeStep % stepsPerBar) + 1;
+  const tick = 1;
+  const musicalPosition = `${bar}:${step}:${tick}`;
+  const position = positionMode === "time" ? timePosition : musicalPosition;
+  const positionLabel = positionMode === "time" ? "M:S:CS" : "B:S:T";
   const onlinePresence = presence.filter((user) => user.online);
   const scrubberPosition = `${Math.min(96, 8 + activeStep * 4)}%`;
+
+  useEffect(() => {
+    if (!fileMenuOpen && !metronomeMenuOpen) {
+      return;
+    }
+
+    const closeMenusOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+
+      if (!(target instanceof Node)) {
+        return;
+      }
+
+      if (fileMenuRef.current?.contains(target) || metronomeMenuRef.current?.contains(target)) {
+        return;
+      }
+
+      setFileMenuOpen(false);
+      setMetronomeMenuOpen(false);
+    };
+
+    const closeMenusOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setFileMenuOpen(false);
+        setMetronomeMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", closeMenusOnOutsidePointer);
+    window.addEventListener("keydown", closeMenusOnEscape);
+
+    return () => {
+      window.removeEventListener("pointerdown", closeMenusOnOutsidePointer);
+      window.removeEventListener("keydown", closeMenusOnEscape);
+    };
+  }, [fileMenuOpen, metronomeMenuOpen]);
 
   return (
     <header className="top-shell">
@@ -66,8 +113,14 @@ export function TopBar({
           </div>
         </div>
         <nav className="menu-row" aria-label="Application menu">
-          <div className="menu-item">
-            <button type="button" onClick={() => setFileMenuOpen((open) => !open)}>
+          <div className="menu-item" ref={fileMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setMetronomeMenuOpen(false);
+                setFileMenuOpen((open) => !open);
+              }}
+            >
               File
             </button>
             {fileMenuOpen ? (
@@ -146,7 +199,7 @@ export function TopBar({
           <span>BPM</span>
         </label>
 
-        <div className="metronome-menu-wrap">
+        <div className="metronome-menu-wrap" ref={metronomeMenuRef}>
           <button
             className={metronomeEnabled ? "tool-square active" : "tool-square"}
             type="button"
@@ -159,6 +212,7 @@ export function TopBar({
             }}
             onContextMenu={(event) => {
               event.preventDefault();
+              setFileMenuOpen(false);
               setMetronomeMenuOpen((open) => !open);
             }}
           >
@@ -197,10 +251,18 @@ export function TopBar({
           </select>
         </label>
 
-        <div className="song-position" aria-label="Song position">
+        <button
+          className="song-position"
+          type="button"
+          aria-label={`Song position, ${position}. Click to show ${
+            positionMode === "time" ? "bar step tick" : "minutes seconds centiseconds"
+          }`}
+          title={`Click to switch to ${positionMode === "time" ? "Bar/Step/Tick" : "time"} display`}
+          onClick={() => setPositionMode((mode) => (mode === "time" ? "musical" : "time"))}
+        >
           <strong>{position}</strong>
-          <span>M:S:CS</span>
-        </div>
+          <span>{positionLabel}</span>
+        </button>
       </section>
 
       <section className="session-zone" aria-label="Collaborators">

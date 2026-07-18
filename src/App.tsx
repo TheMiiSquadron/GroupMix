@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PlaylistPanel } from "./components/PlaylistPanel";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
@@ -36,6 +36,7 @@ export default function App() {
   const [metronomeEnabled, setMetronomeEnabled] = useState(false);
   const [metronomeType, setMetronomeType] = useState<MetronomeType>("Tick");
   const transport = useAudioEngine(project, { enabled: metronomeEnabled, type: metronomeType });
+  const { activeStep, isPlaying, pause, play, seek, stop } = transport;
 
   const applyRemoteOperation = useCallback((operation: ProjectOperation) => {
     dispatch(operation);
@@ -109,30 +110,67 @@ export default function App() {
     }
   }, [desktopRuntime, project, projectPath, saveProjectAs, setPersistenceError, setProjectPath]);
 
+  useEffect(() => {
+    const handleTransportShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      const isTextInput =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable);
+
+      if (event.code !== "Space" || isTextInput) {
+        return;
+      }
+
+      event.preventDefault();
+
+      if (isPlaying) {
+        pause();
+        return;
+      }
+
+      void play();
+    };
+
+    window.addEventListener("keydown", handleTransportShortcut);
+
+    return () => {
+      window.removeEventListener("keydown", handleTransportShortcut);
+    };
+  }, [isPlaying, pause, play]);
+
   return (
     <main className="app-frame">
       <TopBar
-        activeStep={transport.activeStep}
+        activeStep={activeStep}
         canUseNativeFiles={desktopRuntime}
-        isPlaying={transport.isPlaying}
+        isPlaying={isPlaying}
         presence={presence}
         projectName={project.name}
         metronomeEnabled={metronomeEnabled}
         metronomeType={metronomeType}
         snap={snap}
+        stepsPerBar={project.stepsPerBar}
         tempo={project.tempo}
         onNewProject={createNewProject}
         onOpenProject={openProject}
-        onPlay={transport.play}
+        onPlay={play}
         onSaveProject={saveProject}
         onSaveProjectAs={saveProjectAs}
         onMetronomeEnabledChange={setMetronomeEnabled}
         onMetronomeTypeChange={setMetronomeType}
-        onStop={transport.stop}
+        onStop={stop}
         onSnapChange={setSnap}
         onTempoChange={(tempo) => dispatchSynced({ type: "set-tempo", tempo })}
       />
-      <PlaylistPanel persistenceError={persistenceError} snap={snap} />
+      <PlaylistPanel
+        activeStep={activeStep}
+        onSeek={seek}
+        persistenceError={persistenceError}
+        snap={snap}
+        stepsPerBar={project.stepsPerBar}
+      />
       <StatusBar collaboratorCount={presence.filter((user) => user.online).length} cpuLoad={cpuLoad} />
     </main>
   );
