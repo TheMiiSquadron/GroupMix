@@ -9,7 +9,6 @@ import type {
 
 export const NOTE_NAMES = ["C", "D", "E", "F", "G", "A", "B"];
 export const TOTAL_STEPS = 16;
-const STORAGE_KEY = "groupmix.project.v1";
 
 const trackColors: TrackColor[] = ["cyan", "green", "amber", "violet", "rose"];
 
@@ -37,6 +36,7 @@ export function createTrack(index: number, name = `Track ${index + 1}`): Track {
     name,
     color: trackColors[index % trackColors.length],
     muted: false,
+    solo: false,
     octave,
     steps: createSteps(name, octave)
   };
@@ -65,6 +65,8 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
   });
 
   switch (operation.type) {
+    case "replace-project":
+      return normalizeProject(operation.project);
     case "set-tempo":
       return withUpdate({
         ...project,
@@ -94,6 +96,13 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
         ...project,
         tracks: project.tracks.map((track) =>
           track.id === operation.trackId ? { ...track, muted: !track.muted } : track
+        )
+      });
+    case "toggle-solo":
+      return withUpdate({
+        ...project,
+        tracks: project.tracks.map((track) =>
+          track.id === operation.trackId ? { ...track, solo: !track.solo } : track
         )
       });
     case "toggle-step":
@@ -129,22 +138,14 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
   }
 }
 
-export function loadProject(): ProjectState {
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-
-  if (!stored) {
-    return createDefaultProject();
-  }
-
-  try {
-    return JSON.parse(stored) as ProjectState;
-  } catch {
-    return createDefaultProject();
-  }
-}
-
-export function saveProject(project: ProjectState): void {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+export function normalizeProject(project: ProjectState): ProjectState {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => ({
+      ...track,
+      solo: track.solo ?? false
+    }))
+  };
 }
 
 export function createMockPresence(): PresenceUser[] {

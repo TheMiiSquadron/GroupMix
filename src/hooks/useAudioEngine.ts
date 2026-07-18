@@ -55,10 +55,13 @@ export function useAudioEngine(project: ProjectState) {
       return;
     }
 
+    const hasSolo = currentProject.tracks.some((track) => track.solo);
+
     currentProject.tracks.forEach((track) => {
       const step = track.steps[stepIndex];
+      const audible = !track.muted && (!hasSolo || track.solo);
 
-      if (!track.muted && step?.active) {
+      if (audible && step?.active) {
         playTone(context, track, pitchToFrequency(step.pitch));
       }
     });

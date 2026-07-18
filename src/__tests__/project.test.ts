@@ -43,6 +43,16 @@ describe("project operations", () => {
     expect(project.tracks[0].steps[1].active).toBe(step.active);
   });
 
+  it("toggles track mute and solo states", () => {
+    const project = createDefaultProject();
+    const track = project.tracks[0];
+    const muted = applyOperation(project, { type: "toggle-mute", trackId: track.id });
+    const soloed = applyOperation(muted, { type: "toggle-solo", trackId: track.id });
+
+    expect(muted.tracks[0].muted).toBe(true);
+    expect(soloed.tracks[0].solo).toBe(true);
+  });
+
   it("converts note names into Web Audio frequencies", () => {
     expect(Math.round(pitchToFrequency("A4"))).toBe(440);
     expect(Math.round(pitchToFrequency("C4"))).toBe(262);

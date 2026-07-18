@@ -6,6 +6,7 @@ type ProjectOperation =
   | { type: "remove-track"; trackId: string }
   | { type: "rename-track"; trackId: string; name: string }
   | { type: "toggle-mute"; trackId: string }
+  | { type: "toggle-solo"; trackId: string }
   | { type: "toggle-step"; trackId: string; stepId: string }
   | { type: "set-step-pitch"; trackId: string; stepId: string; pitch: string };
 

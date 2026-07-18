@@ -9,6 +9,7 @@ dev.log
 dev.err.log
 coverage/
 .vite/
+src-tauri/target/
 *.tsbuildinfo
 vite.config.js
 vite.config.d.ts

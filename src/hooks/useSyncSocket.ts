@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectOperation, SyncEnvelope } from "../types/project";
 
 export interface SyncStatus {
@@ -11,13 +11,13 @@ export function useSyncSocket(
   sessionId: string,
   onRemoteOperation: (operation: ProjectOperation) => void
 ): SyncStatus {
-  const clientIdRef = useRef(crypto.randomUUID());
+  const [clientId] = useState(() => crypto.randomUUID());
   const socketRef = useRef<WebSocket | null>(null);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
     const socket = new WebSocket(
-      `ws://localhost:8787?sessionId=${encodeURIComponent(sessionId)}&clientId=${clientIdRef.current}`
+      `ws://localhost:8787?sessionId=${encodeURIComponent(sessionId)}&clientId=${clientId}`
     );
 
     socketRef.current = socket;
@@ -35,12 +35,9 @@ export function useSyncSocket(
     return () => {
       socket.close();
     };
-  }, [onRemoteOperation, sessionId]);
+  }, [clientId, onRemoteOperation, sessionId]);
 
-  return {
-    connected,
-    clientId: clientIdRef.current,
-    sendOperation(operation) {
+  const sendOperation = useCallback((operation: ProjectOperation) => {
       if (socketRef.current?.readyState !== WebSocket.OPEN) {
         return;
       }
@@ -49,11 +46,16 @@ export function useSyncSocket(
         JSON.stringify({
           id: crypto.randomUUID(),
           sessionId,
-          clientId: clientIdRef.current,
+          clientId,
           createdAt: new Date().toISOString(),
           operation
         } satisfies SyncEnvelope)
       );
-    }
-  };
+  }, [clientId, sessionId]);
+
+  return useMemo(() => ({
+    connected,
+    clientId,
+    sendOperation
+  }), [clientId, connected, sendOperation]);
 }

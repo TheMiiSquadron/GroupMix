@@ -11,6 +11,7 @@ export interface Track {
   name: string;
   color: TrackColor;
   muted: boolean;
+  solo: boolean;
   octave: number;
   steps: SequencerStep[];
 }
@@ -35,11 +36,13 @@ export interface ProjectState {
 }
 
 export type ProjectOperation =
+  | { type: "replace-project"; project: ProjectState }
   | { type: "set-tempo"; tempo: number }
   | { type: "add-track" }
   | { type: "remove-track"; trackId: string }
   | { type: "rename-track"; trackId: string; name: string }
   | { type: "toggle-mute"; trackId: string }
+  | { type: "toggle-solo"; trackId: string }
   | { type: "toggle-step"; trackId: string; stepId: string }
   | { type: "set-step-pitch"; trackId: string; stepId: string; pitch: string };
 

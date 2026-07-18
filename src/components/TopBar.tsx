@@ -1,0 +1,174 @@
+import { useState, type CSSProperties } from "react";
+import type { PresenceUser } from "../types/project";
+
+interface TopBarProps {
+  activeStep: number;
+  isPlaying: boolean;
+  presence: PresenceUser[];
+  projectName: string;
+  syncConnected: boolean;
+  tempo: number;
+  canUseNativeFiles: boolean;
+  onPlay: () => void;
+  onStop: () => void;
+  onNewProject: () => void;
+  onOpenProject: () => void;
+  onSaveProject: () => void;
+  onSaveProjectAs: () => void;
+  onTempoChange: (tempo: number) => void;
+}
+
+export function TopBar({
+  activeStep,
+  isPlaying,
+  presence,
+  projectName,
+  syncConnected,
+  tempo,
+  canUseNativeFiles,
+  onPlay,
+  onStop,
+  onNewProject,
+  onOpenProject,
+  onSaveProject,
+  onSaveProjectAs,
+  onTempoChange
+}: TopBarProps) {
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const position = `0:${String(Math.floor(activeStep / 4)).padStart(2, "0")}:${String(
+    (activeStep % 4) * 15
+  ).padStart(2, "0")}`;
+  const onlinePresence = presence.filter((user) => user.online);
+
+  return (
+    <header className="top-shell">
+      <section className="identity-zone" aria-label="Project identity">
+        <div className="identity-main">
+          <span className="logo-mark" aria-hidden="true">
+            GM
+          </span>
+          <div>
+            <strong>GroupMix</strong>
+            <span>{projectName} *</span>
+          </div>
+        </div>
+        <nav className="menu-row" aria-label="Application menu">
+          <div className="menu-item">
+            <button type="button" onClick={() => setFileMenuOpen((open) => !open)}>
+              File
+            </button>
+            {fileMenuOpen ? (
+              <div className="file-menu" role="menu">
+                <button type="button" role="menuitem" onClick={onNewProject}>
+                  New
+                </button>
+                <button type="button" role="menuitem" onClick={onOpenProject} disabled={!canUseNativeFiles}>
+                  Open
+                </button>
+                <button type="button" role="menuitem" onClick={onSaveProject} disabled={!canUseNativeFiles}>
+                  Save
+                </button>
+                <button type="button" role="menuitem" onClick={onSaveProjectAs} disabled={!canUseNativeFiles}>
+                  Save As
+                </button>
+              </div>
+            ) : null}
+          </div>
+          {["Edit", "Add", "Patterns", "View", "Options", "Tools", "Help"].map((item) => (
+            <button type="button" key={item}>
+              {item}
+            </button>
+          ))}
+        </nav>
+      </section>
+
+      <section className="transport-zone" aria-label="Transport controls">
+        <div className="knob-pair" aria-label="Master controls">
+          <label className="rotary-control">
+            <input type="range" min="0" max="100" defaultValue="78" aria-label="Main Volume" />
+            <span className="knob-face" style={{ "--knob-angle": "94deg" } as CSSProperties} />
+          </label>
+          <label className="rotary-control">
+            <input type="range" min="-12" max="12" defaultValue="0" aria-label="Master Pitch" />
+            <span className="knob-face pitch" style={{ "--knob-angle": "0deg" } as CSSProperties} />
+          </label>
+        </div>
+
+        <div className="mode-stack" aria-label="Playback mode">
+          <button className="mode-button active" type="button">
+            PAT
+          </button>
+          <button className="mode-button" type="button">
+            SONG
+          </button>
+        </div>
+
+        <button
+          className="transport-button play"
+          type="button"
+          onClick={onPlay}
+          disabled={isPlaying}
+          title="Play"
+          aria-label="Play"
+        >
+          {"\u25b6"}
+        </button>
+        <button className="transport-button" type="button" onClick={onStop} title="Stop" aria-label="Stop">
+          {"\u25a0"}
+        </button>
+        <button className="transport-button record" type="button" title="Record" aria-label="Record">
+          {"\u25cf"}
+        </button>
+
+        <label className="bpm-control">
+          <input
+            type="number"
+            min="50"
+            max="220"
+            value={tempo}
+            onChange={(event) => onTempoChange(Number(event.target.value))}
+          />
+          <span>BPM</span>
+        </label>
+
+        <button className="tool-square" type="button" title="Metronome" aria-label="Metronome">
+          {"\u25ec"}
+        </button>
+
+        <div className="song-position" aria-label="Song position">
+          <strong>{position}</strong>
+          <span>M:S:CS</span>
+        </div>
+      </section>
+
+      <section className="session-zone" aria-label="Session status">
+        <div className="status-pill">
+          <span className="status-dot saved" />
+          Saved
+        </div>
+        <div className="status-pill">
+          <span className={syncConnected ? "status-dot connected" : "status-dot local"} />
+          {syncConnected ? "Connected" : "Local"}
+        </div>
+        <div className="collaborator-stack">
+          <strong>{onlinePresence.length} collaborators</strong>
+          <div className="avatar-row">
+            {presence.slice(0, 4).map((user) => (
+              <span className={user.online ? "avatar online" : "avatar"} style={{ backgroundColor: user.color }} key={user.id}>
+                {user.name.slice(0, 1)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="micro-strip" aria-label="Quick controls">
+        <div className="micro-buttons">
+          <button type="button">{"\u21ba"}</button>
+          <button type="button">{"\u25cc"}</button>
+        </div>
+        <input className="level-slider" type="range" min="0" max="100" defaultValue="44" aria-label="Preview level" />
+      </section>
+    </header>
+  );
+}
