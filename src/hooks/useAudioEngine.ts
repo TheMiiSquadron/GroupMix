@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pitchToFrequency } from "../state/project";
 import type { ProjectState, Track } from "../types/project";
+import type { MetronomeType } from "../types/ui";
+
+interface MetronomeSettings {
+  enabled: boolean;
+  type: MetronomeType;
+}
 
 function playTone(context: AudioContext, track: Track, frequency: number) {
   const oscillator = context.createOscillator();
@@ -23,17 +29,76 @@ function playTone(context: AudioContext, track: Track, frequency: number) {
   oscillator.stop(context.currentTime + 0.18);
 }
 
-export function useAudioEngine(project: ProjectState) {
+function playMetronome(context: AudioContext, type: MetronomeType, accented: boolean) {
+  const now = context.currentTime;
+  const output = context.createGain();
+
+  output.gain.setValueAtTime(accented ? 0.22 : 0.14, now);
+  output.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+  output.connect(context.destination);
+
+  if (type === "Hi-Hat") {
+    const bufferSize = Math.floor(context.sampleRate * 0.045);
+    const buffer = context.createBuffer(1, bufferSize, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    const noise = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+
+    for (let index = 0; index < bufferSize; index += 1) {
+      data[index] = Math.random() * 2 - 1;
+    }
+
+    filter.type = "highpass";
+    filter.frequency.value = accented ? 7200 : 5600;
+    noise.buffer = buffer;
+    noise.connect(filter);
+    filter.connect(output);
+    noise.start(now);
+    noise.stop(now + 0.045);
+    return;
+  }
+
+  const oscillator = context.createOscillator();
+
+  if (type === "Cowbell") {
+    const secondOscillator = context.createOscillator();
+
+    oscillator.type = "square";
+    secondOscillator.type = "square";
+    oscillator.frequency.value = accented ? 760 : 540;
+    secondOscillator.frequency.value = accented ? 1140 : 810;
+    oscillator.connect(output);
+    secondOscillator.connect(output);
+    oscillator.start(now);
+    secondOscillator.start(now);
+    oscillator.stop(now + 0.07);
+    secondOscillator.stop(now + 0.07);
+    return;
+  }
+
+  oscillator.type = type === "Beep" ? "sine" : "square";
+  oscillator.frequency.value = type === "Beep" ? (accented ? 1320 : 990) : accented ? 1800 : 1200;
+  oscillator.connect(output);
+  oscillator.start(now);
+  oscillator.stop(now + 0.06);
+}
+
+export function useAudioEngine(project: ProjectState, metronome: MetronomeSettings) {
   const contextRef = useRef<AudioContext | null>(null);
   const intervalRef = useRef<number | null>(null);
   const stepRef = useRef(0);
   const projectRef = useRef(project);
+  const metronomeRef = useRef(metronome);
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
 
   useEffect(() => {
     projectRef.current = project;
   }, [project]);
+
+  useEffect(() => {
+    metronomeRef.current = metronome;
+  }, [metronome]);
 
   const stop = useCallback(() => {
     if (intervalRef.current !== null) {
@@ -56,6 +121,12 @@ export function useAudioEngine(project: ProjectState) {
     }
 
     const hasSolo = currentProject.tracks.some((track) => track.solo);
+    const stepsPerBeat = Math.max(1, Math.round(currentProject.stepsPerBar / 4));
+    const metronomeSettings = metronomeRef.current;
+
+    if (metronomeSettings.enabled && stepIndex % stepsPerBeat === 0) {
+      playMetronome(context, metronomeSettings.type, stepIndex === 0);
+    }
 
     currentProject.tracks.forEach((track) => {
       const step = track.steps[stepIndex];

@@ -1,17 +1,44 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
+import type { SnapOption } from "../types/ui";
 
 const DEFAULT_TRACK_COUNT = 500;
 const MEASURE_COUNT = 96;
 const DEFAULT_TRACK_HEIGHT = 52;
 const MIN_TRACK_HEIGHT = 32;
 const MAX_TRACK_HEIGHT = 96;
+const DEFAULT_MEASURE_WIDTH = 96;
+const MIN_MEASURE_WIDTH = 48;
+const MAX_MEASURE_WIDTH = 240;
+const HORIZONTAL_ZOOM_SENSITIVITY = 0.0018;
 
 interface PlaylistPanelProps {
   persistenceError: string | null;
+  snap: SnapOption;
 }
 
-export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
+const SNAP_GRID_DIVISOR: Record<SnapOption, number> = {
+  Line: 8,
+  Cell: 4,
+  "(none)": 1,
+  "1/6 step": 96,
+  "1/4 step": 64,
+  "1/3 step": 48,
+  "1/2 step": 32,
+  Step: 16,
+  "1/6 beat": 24,
+  "1/4 beat": 16,
+  "1/3 beat": 12,
+  "1/2 beat": 8,
+  Beat: 4,
+  Bar: 1
+};
+
+export function PlaylistPanel({ persistenceError, snap }: PlaylistPanelProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const panStartRef = useRef({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
   const [trackHeights, setTrackHeights] = useState<Record<number, number>>({});
+  const [measureWidth, setMeasureWidth] = useState(DEFAULT_MEASURE_WIDTH);
+  const [isPanning, setIsPanning] = useState(false);
   const tracks = useMemo(
     () =>
       Array.from({ length: DEFAULT_TRACK_COUNT }, (_, index) => {
@@ -27,8 +54,80 @@ export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
   );
 
   const measures = useMemo(() => Array.from({ length: MEASURE_COUNT }, (_, index) => index + 1), []);
+  const snapWidth = Math.max(4, measureWidth / SNAP_GRID_DIVISOR[snap]);
 
   const getTrackHeight = (trackNumber: number) => trackHeights[trackNumber] ?? DEFAULT_TRACK_HEIGHT;
+
+  const handlePlaylistWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    const scrollElement = scrollRef.current;
+
+    if (!scrollElement) {
+      return;
+    }
+
+    if (event.ctrlKey) {
+      event.preventDefault();
+
+      const zoomMultiplier = Math.exp(-event.deltaY * HORIZONTAL_ZOOM_SENSITIVITY);
+      const nextMeasureWidth = Math.min(MAX_MEASURE_WIDTH, Math.max(MIN_MEASURE_WIDTH, measureWidth * zoomMultiplier));
+
+      if (nextMeasureWidth === measureWidth) {
+        return;
+      }
+
+      const viewportRect = scrollElement.getBoundingClientRect();
+      const cursorX = event.clientX - viewportRect.left;
+      const zoomRatio = nextMeasureWidth / measureWidth;
+      const nextScrollLeft = (scrollElement.scrollLeft + cursorX) * zoomRatio - cursorX;
+
+      setMeasureWidth(nextMeasureWidth);
+
+      window.requestAnimationFrame(() => {
+        scrollElement.scrollLeft = nextScrollLeft;
+      });
+
+      return;
+    }
+
+    if (event.shiftKey) {
+      event.preventDefault();
+      scrollElement.scrollLeft += event.deltaY + event.deltaX;
+    }
+  };
+
+  const startPlaylistPan = (pointerDownEvent: React.PointerEvent<HTMLDivElement>) => {
+    if (pointerDownEvent.button !== 1 || !scrollRef.current) {
+      return;
+    }
+
+    pointerDownEvent.preventDefault();
+    setIsPanning(true);
+
+    panStartRef.current = {
+      x: pointerDownEvent.clientX,
+      y: pointerDownEvent.clientY,
+      scrollLeft: scrollRef.current.scrollLeft,
+      scrollTop: scrollRef.current.scrollTop
+    };
+
+    const panPlaylist = (pointerMoveEvent: PointerEvent) => {
+      if (!scrollRef.current) {
+        return;
+      }
+
+      scrollRef.current.scrollLeft = panStartRef.current.scrollLeft - (pointerMoveEvent.clientX - panStartRef.current.x);
+      scrollRef.current.scrollTop = panStartRef.current.scrollTop - (pointerMoveEvent.clientY - panStartRef.current.y);
+    };
+
+    const stopPanning = () => {
+      setIsPanning(false);
+      window.removeEventListener("pointermove", panPlaylist);
+      window.removeEventListener("pointerup", stopPanning);
+    };
+
+    window.addEventListener("pointermove", panPlaylist);
+    window.addEventListener("pointerup", stopPanning);
+  };
 
   const startTrackResize = (pointerDownEvent: React.PointerEvent<HTMLButtonElement>, trackNumber: number) => {
     pointerDownEvent.preventDefault();
@@ -57,8 +156,29 @@ export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
 
   return (
     <section className="playlist-panel" aria-label="Playlist">
-      <div className="playlist-scroll" role="region" aria-label="Playlist tracks and timeline" tabIndex={0}>
-        <div className="playlist-grid">
+      <div
+        className={isPanning ? "playlist-scroll panning" : "playlist-scroll"}
+        ref={scrollRef}
+        role="region"
+        aria-label="Playlist tracks and timeline"
+        tabIndex={0}
+        onWheel={handlePlaylistWheel}
+        onPointerDown={startPlaylistPan}
+        onAuxClick={(event) => {
+          if (event.button === 1) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <div
+          className="playlist-grid"
+          style={
+            {
+              "--measure-width": `${measureWidth}px`,
+              "--snap-width": `${snapWidth}px`
+            } as CSSProperties
+          }
+        >
           <div className="playlist-corner">
             <span>Tracks</span>
           </div>
@@ -75,7 +195,11 @@ export function PlaylistPanel({ persistenceError }: PlaylistPanelProps) {
             <div
               className="playlist-track-row"
               key={track.id}
-              style={{ "--track-height": `${getTrackHeight(track.number)}px` } as CSSProperties}
+              style={
+                {
+                  "--track-height": `${getTrackHeight(track.number)}px`
+                } as CSSProperties
+              }
             >
               <div className="playlist-track-header">
                 <span className="track-color-strip" aria-hidden="true" />

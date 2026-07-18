@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { PlaylistPanel } from "./components/PlaylistPanel";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
@@ -10,11 +10,13 @@ import {
   writeProjectFile
 } from "./desktop/tauri";
 import { useAudioEngine } from "./hooks/useAudioEngine";
+import { useCpuMeter } from "./hooks/useCpuMeter";
 import { useLocalProject } from "./hooks/useLocalProject";
 import { useSyncSocket } from "./hooks/useSyncSocket";
 import { parseProjectFile, serializeProjectFile } from "./persistence/projectFile";
 import { createMockPresence } from "./state/project";
 import type { ProjectOperation } from "./types/project";
+import type { MetronomeType, SnapOption } from "./types/ui";
 
 export default function App() {
   const {
@@ -27,9 +29,13 @@ export default function App() {
     setPersistenceError,
     setProjectPath
   } = useLocalProject();
-  const transport = useAudioEngine(project);
+  const cpuLoad = useCpuMeter();
   const presence = useMemo(() => createMockPresence(), []);
   const desktopRuntime = isDesktopRuntime();
+  const [snap, setSnap] = useState<SnapOption>("Line");
+  const [metronomeEnabled, setMetronomeEnabled] = useState(false);
+  const [metronomeType, setMetronomeType] = useState<MetronomeType>("Tick");
+  const transport = useAudioEngine(project, { enabled: metronomeEnabled, type: metronomeType });
 
   const applyRemoteOperation = useCallback((operation: ProjectOperation) => {
     dispatch(operation);
@@ -111,17 +117,23 @@ export default function App() {
         isPlaying={transport.isPlaying}
         presence={presence}
         projectName={project.name}
+        metronomeEnabled={metronomeEnabled}
+        metronomeType={metronomeType}
+        snap={snap}
         tempo={project.tempo}
         onNewProject={createNewProject}
         onOpenProject={openProject}
         onPlay={transport.play}
         onSaveProject={saveProject}
         onSaveProjectAs={saveProjectAs}
+        onMetronomeEnabledChange={setMetronomeEnabled}
+        onMetronomeTypeChange={setMetronomeType}
         onStop={transport.stop}
+        onSnapChange={setSnap}
         onTempoChange={(tempo) => dispatchSynced({ type: "set-tempo", tempo })}
       />
-      <PlaylistPanel persistenceError={persistenceError} />
-      <StatusBar collaboratorCount={presence.filter((user) => user.online).length} />
+      <PlaylistPanel persistenceError={persistenceError} snap={snap} />
+      <StatusBar collaboratorCount={presence.filter((user) => user.online).length} cpuLoad={cpuLoad} />
     </main>
   );
 }

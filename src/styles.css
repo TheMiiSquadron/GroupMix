@@ -35,7 +35,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -184,7 +185,7 @@ button:disabled {
 
 .knob-pair {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
   margin-right: 12px;
 }
@@ -194,7 +195,7 @@ button:disabled {
   display: grid;
   width: 43px;
   justify-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .rotary-control input {
@@ -240,6 +241,7 @@ button:disabled {
   font-size: 0.52rem;
   font-weight: 900;
   letter-spacing: 0.02em;
+  line-height: 1;
   text-transform: uppercase;
 }
 
@@ -305,10 +307,98 @@ button:disabled {
   color: var(--green);
 }
 
+.tool-square.active {
+  border-color: rgba(234, 163, 82, 0.48);
+  color: var(--amber);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 0 12px rgba(234, 163, 82, 0.16);
+}
+
 .tool-square.compact {
   min-width: 32px;
   height: 34px;
   font-size: 0.7rem;
+}
+
+.snap-control {
+  display: grid;
+  width: 78px;
+  height: 40px;
+  align-items: center;
+  margin-left: 8px;
+  border: 1px solid rgba(217, 234, 238, 0.1);
+  border-radius: 5px;
+  background: #0f1518;
+  padding: 3px 5px;
+}
+
+.metronome-menu-wrap {
+  position: relative;
+  display: grid;
+  margin-left: 0;
+}
+
+.snap-control span {
+  color: var(--text-dim);
+  font-size: 0.5rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.snap-control select {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #dce8eb;
+  font-size: 0.68rem;
+  font-weight: 780;
+  outline: none;
+}
+
+.snap-control option {
+  background: #11181c;
+  color: #dce8eb;
+}
+
+.metronome-context-menu {
+  position: absolute;
+  top: 43px;
+  left: -8px;
+  z-index: 30;
+  display: grid;
+  width: 132px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: #151d21;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.34);
+  padding: 5px;
+}
+
+.metronome-context-menu span {
+  color: var(--text-dim);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 5px 7px 7px;
+  text-transform: uppercase;
+}
+
+.metronome-context-menu button {
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 0.72rem;
+  padding: 7px 8px;
+  text-align: left;
+}
+
+.metronome-context-menu button:hover,
+.metronome-context-menu button.selected {
+  background: #202a2f;
+  color: var(--amber);
 }
 
 .bpm-control {
@@ -580,8 +670,15 @@ button:disabled {
   width: 100%;
   height: 100%;
   overflow: auto;
+  cursor: default;
+  overscroll-behavior: contain;
   scrollbar-color: #2f3b41 #0b1013;
   scrollbar-width: thin;
+}
+
+.playlist-scroll.panning {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .playlist-scroll:focus {
@@ -592,6 +689,7 @@ button:disabled {
 .playlist-grid {
   --track-header-width: 250px;
   --measure-width: 96px;
+  --snap-width: 12px;
   --measure-count: 96;
   display: grid;
   grid-template-columns: var(--track-header-width) calc(var(--measure-width) * var(--measure-count));
@@ -649,6 +747,7 @@ button:disabled {
 
 .playlist-track-row {
   --track-height: 52px;
+  --snap-width: 12px;
   display: grid;
   grid-column: 1 / span 2;
   grid-template-columns: var(--track-header-width) calc(var(--measure-width) * var(--measure-count));
@@ -761,12 +860,12 @@ button:disabled {
 .playlist-track-lane {
   background:
     linear-gradient(90deg, rgba(214, 232, 236, 0.22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(214, 232, 236, 0.075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(214, 232, 236, 0.09) 1px, transparent 1px),
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 45%),
     #0f1518;
   background-size:
     calc(var(--measure-width) * 4) var(--track-height),
-    var(--measure-width) var(--track-height),
+    var(--snap-width) var(--track-height),
     100% var(--track-height),
     auto;
 }

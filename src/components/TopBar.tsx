@@ -1,11 +1,15 @@
 import { useState, type CSSProperties } from "react";
 import type { PresenceUser } from "../types/project";
+import { METRONOME_TYPES, SNAP_OPTIONS, type MetronomeType, type SnapOption } from "../types/ui";
 
 interface TopBarProps {
   activeStep: number;
   isPlaying: boolean;
+  metronomeEnabled: boolean;
+  metronomeType: MetronomeType;
   presence: PresenceUser[];
   projectName: string;
+  snap: SnapOption;
   tempo: number;
   canUseNativeFiles: boolean;
   onPlay: () => void;
@@ -14,14 +18,20 @@ interface TopBarProps {
   onOpenProject: () => void;
   onSaveProject: () => void;
   onSaveProjectAs: () => void;
+  onMetronomeEnabledChange: (enabled: boolean) => void;
+  onMetronomeTypeChange: (type: MetronomeType) => void;
+  onSnapChange: (snap: SnapOption) => void;
   onTempoChange: (tempo: number) => void;
 }
 
 export function TopBar({
   activeStep,
   isPlaying,
+  metronomeEnabled,
+  metronomeType,
   presence,
   projectName,
+  snap,
   tempo,
   canUseNativeFiles,
   onPlay,
@@ -30,9 +40,13 @@ export function TopBar({
   onOpenProject,
   onSaveProject,
   onSaveProjectAs,
+  onMetronomeEnabledChange,
+  onMetronomeTypeChange,
+  onSnapChange,
   onTempoChange
 }: TopBarProps) {
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const [metronomeMenuOpen, setMetronomeMenuOpen] = useState(false);
   const position = `0:${String(Math.floor(activeStep / 4)).padStart(2, "0")}:${String(
     (activeStep % 4) * 15
   ).padStart(2, "0")}`;
@@ -86,10 +100,12 @@ export function TopBar({
           <label className="rotary-control">
             <input type="range" min="0" max="100" defaultValue="78" aria-label="Main Volume" />
             <span className="knob-face" style={{ "--knob-angle": "94deg" } as CSSProperties} />
+            <strong>VOL</strong>
           </label>
           <label className="rotary-control">
             <input type="range" min="-12" max="12" defaultValue="0" aria-label="Master Pitch" />
             <span className="knob-face pitch" style={{ "--knob-angle": "0deg" } as CSSProperties} />
+            <strong>PITCH</strong>
           </label>
         </div>
 
@@ -130,9 +146,56 @@ export function TopBar({
           <span>BPM</span>
         </label>
 
-        <button className="tool-square" type="button" title="Metronome" aria-label="Metronome">
-          {"\u25ec"}
-        </button>
+        <div className="metronome-menu-wrap">
+          <button
+            className={metronomeEnabled ? "tool-square active" : "tool-square"}
+            type="button"
+            title="Metronome"
+            aria-label={`Metronome: ${metronomeType}`}
+            aria-pressed={metronomeEnabled}
+            onClick={() => {
+              setMetronomeMenuOpen(false);
+              onMetronomeEnabledChange(!metronomeEnabled);
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMetronomeMenuOpen((open) => !open);
+            }}
+          >
+            {"\u25ec"}
+          </button>
+          {metronomeMenuOpen ? (
+            <div className="metronome-context-menu" role="menu" aria-label="Metronome sound">
+              <span>Metronome sound</span>
+              {METRONOME_TYPES.map((type) => (
+                <button
+                  className={type === metronomeType ? "selected" : ""}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={type === metronomeType}
+                  key={type}
+                  onClick={() => {
+                    onMetronomeTypeChange(type);
+                    setMetronomeMenuOpen(false);
+                  }}
+                >
+                  {type}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <label className="snap-control">
+          <span>SNAP</span>
+          <select value={snap} onChange={(event) => onSnapChange(event.target.value as SnapOption)} aria-label="Snap">
+            {SNAP_OPTIONS.map((option) => (
+              <option value={option} key={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="song-position" aria-label="Song position">
           <strong>{position}</strong>
