@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTrackAudible } from "../state/playback";
 import { pitchToFrequency } from "../state/project";
-import type { ProjectState, Track } from "../types/project";
+import type { Channel, ProjectState } from "../types/project";
 import type { MetronomeType } from "../types/ui";
 
 interface MetronomeSettings {
@@ -9,18 +9,18 @@ interface MetronomeSettings {
   type: MetronomeType;
 }
 
-function playTone(context: AudioContext, track: Track, frequency: number) {
+function playTone(context: AudioContext, channel: Channel, frequency: number) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   const filter = context.createBiquadFilter();
 
-  oscillator.type = track.name.toLowerCase().includes("bass") ? "sawtooth" : "triangle";
+  oscillator.type = channel.name.toLowerCase().includes("bass") ? "sawtooth" : "triangle";
   oscillator.frequency.value = frequency;
   filter.type = "lowpass";
-  filter.frequency.value = track.name.toLowerCase().includes("kick") ? 180 : 2400;
+  filter.frequency.value = channel.name.toLowerCase().includes("kick") ? 180 : 2400;
 
   gain.gain.setValueAtTime(0.0001, context.currentTime);
-  gain.gain.exponentialRampToValueAtTime(track.name.toLowerCase().includes("kick") ? 0.28 : 0.16, context.currentTime + 0.01);
+  gain.gain.exponentialRampToValueAtTime(channel.name.toLowerCase().includes("kick") ? 0.28 : 0.16, context.currentTime + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
 
   oscillator.connect(filter);
@@ -131,7 +131,7 @@ export function useAudioEngine(project: ProjectState, metronome: MetronomeSettin
       return;
     }
 
-    const hasSolo = currentProject.tracks.some((track) => track.solo);
+    const hasSolo = currentProject.channels.some((channel) => channel.solo);
     const stepsPerBeat = Math.max(1, Math.round(currentProject.stepsPerBar / 4));
     const metronomeSettings = metronomeRef.current;
 
@@ -139,12 +139,12 @@ export function useAudioEngine(project: ProjectState, metronome: MetronomeSettin
       playMetronome(context, metronomeSettings.type, patternStepIndex === 0);
     }
 
-    currentProject.tracks.forEach((track) => {
-      const step = track.steps[patternStepIndex];
-      const audible = isTrackAudible(track) && (!hasSolo || track.solo);
+    currentProject.channels.forEach((channel) => {
+      const step = channel.steps[patternStepIndex];
+      const audible = isTrackAudible(channel) && (!hasSolo || channel.solo);
 
       if (audible && step?.active) {
-        playTone(context, track, pitchToFrequency(step.pitch));
+        playTone(context, channel, pitchToFrequency(step.pitch));
       }
     });
 

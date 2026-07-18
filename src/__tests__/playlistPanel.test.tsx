@@ -9,6 +9,11 @@ function renderPlaylist(onTrackMuteToggle = vi.fn()) {
   render(
     <PlaylistPanel
       activeStep={0}
+      onPatternClipColorChange={vi.fn()}
+      onPatternClipDelete={vi.fn()}
+      onPatternClipDuplicate={vi.fn()}
+      onPatternClipMove={vi.fn()}
+      onPatternClipRename={vi.fn()}
       onPatternClipResize={vi.fn()}
       onPatternDrop={vi.fn()}
       onPatternOpen={vi.fn()}

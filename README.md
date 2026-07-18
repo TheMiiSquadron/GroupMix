@@ -89,7 +89,7 @@ npm run dev:server
 - Play/stop transport with tempo control
 - Local synthesis through the Web Audio API
 - Desktop-safe autosave through Tauri app data, with browser `localStorage` preserved as a fallback and migration source
-- `.groupmix` project files with native open/save dialogs in the desktop shell
+- `.gmxp` project files with native open/save dialogs in the desktop shell; legacy `.groupmix` files remain readable for migration
 - Mock multi-user presence and colored cursors
 - WebSocket server and client hook shaped around project operation envelopes
 

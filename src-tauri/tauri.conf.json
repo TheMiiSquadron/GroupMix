@@ -33,7 +33,14 @@
     "active": true,
     "targets": "all",
     "category": "Music",
-    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "shortDescription": "Collaborative music studio prototype",
     "longDescription": "GroupMix is a desktop-first collaborative music studio prototype built on React, TypeScript, Web Audio, WebSocket sync, and Tauri."
   }

@@ -1,9 +1,27 @@
 import { describe, expect, it } from "vitest";
+import {
+  GROUPMIX_FILE_FORMATS,
+  GROUPMIX_PROJECT_EXTENSION,
+  isLegacyProjectPath,
+  toCurrentProjectPath
+} from "../constants/fileFormats";
 import { parseProjectFile, serializeProjectFile } from "../persistence/projectFile";
+import { createPattern, getNearestPatternIdAfterDeletion, getPatternIdAfterDeletion } from "../state/patterns";
 import { getAudibleClips, getAudibleTracks } from "../state/playback";
-import { applyOperation, createDefaultProject, pitchToFrequency } from "../state/project";
+import { applyOperation, createChannel, createDefaultProject, createTrack, pitchToFrequency } from "../state/project";
 
 describe("project operations", () => {
+  it("defines current and reserved GroupMix file extensions", () => {
+    expect(GROUPMIX_PROJECT_EXTENSION).toBe("gmxp");
+    expect(GROUPMIX_FILE_FORMATS).toEqual({
+      project: "gmxp",
+      score: "gmxsc",
+      state: "gmxst"
+    });
+    expect(isLegacyProjectPath("Song.groupmix")).toBe(true);
+    expect(toCurrentProjectPath("Song.groupmix")).toBe("Song.gmxp");
+  });
+
   it("clamps tempo changes into the supported range", () => {
     const project = createDefaultProject();
 
@@ -12,15 +30,21 @@ describe("project operations", () => {
     expect(applyOperation(project, { type: "set-tempo", tempo: 128 }).tempo).toBe(128);
   });
 
-  it("adds and removes tracks while keeping at least one track", () => {
+  it("adds and removes tracks while allowing zero tracks", () => {
     const project = createDefaultProject();
     const withTrack = applyOperation(project, { type: "add-track" });
     const firstTrackId = withTrack.tracks[0].id;
+    const secondTrackNumber = withTrack.tracks[1].number;
 
     expect(withTrack.tracks).toHaveLength(project.tracks.length + 1);
 
     const removed = applyOperation(withTrack, { type: "remove-track", trackId: firstTrackId });
     expect(removed.tracks.some((track) => track.id === firstTrackId)).toBe(false);
+    expect(removed.tracks[0].number).toBe(secondTrackNumber);
+
+    const addedAfterDeletion = applyOperation(removed, { type: "add-track" });
+    const highestPreviousNumber = Math.max(...removed.tracks.map((track) => track.number));
+    expect(addedAfterDeletion.tracks.at(-1)?.number).toBe(highestPreviousNumber + 1);
 
     const singleTrackProject = { ...project, tracks: [project.tracks[0]] };
     expect(
@@ -28,21 +52,21 @@ describe("project operations", () => {
         type: "remove-track",
         trackId: singleTrackProject.tracks[0].id
       }).tracks
-    ).toHaveLength(1);
+    ).toHaveLength(0);
   });
 
   it("toggles a sequencer step without mutating the original project", () => {
     const project = createDefaultProject();
-    const track = project.tracks[0];
-    const step = track.steps[1];
+    const channel = project.channels[0];
+    const step = channel.steps[1];
     const next = applyOperation(project, {
-      type: "toggle-step",
-      trackId: track.id,
+      type: "toggle-channel-step",
+      channelId: channel.id,
       stepId: step.id
     });
 
-    expect(next.tracks[0].steps[1].active).toBe(!step.active);
-    expect(project.tracks[0].steps[1].active).toBe(step.active);
+    expect(next.channels[0].steps[1].active).toBe(!step.active);
+    expect(project.channels[0].steps[1].active).toBe(step.active);
   });
 
   it("toggles track mute and solo states", () => {
@@ -55,31 +79,50 @@ describe("project operations", () => {
     expect(soloed.tracks[0].solo).toBe(true);
   });
 
-  it("creates 500 enabled tracks by default", () => {
+  it("creates 500 playlist tracks with 30 enabled tracks by default", () => {
     const project = createDefaultProject();
 
     expect(project.tracks).toHaveLength(500);
-    expect(project.tracks.every((track) => track.muted === false)).toBe(true);
-    expect(project.tracks.map((track) => track.number).slice(0, 3)).toEqual([1, 2, 3]);
+    expect(project.channels).toHaveLength(1);
+    expect(project.channels[0].name).toBe("Channel 1");
+    expect(project.channels[0].color).toBe("#485156");
+    expect(project.patterns[0].color).toBe("#485156");
+    expect(project.tracks[0].muted).toBe(false);
+    expect(project.tracks[0].number).toBe(1);
+    expect(project.tracks.slice(0, 30).every((track) => track.muted === false)).toBe(true);
+    expect(project.tracks.slice(30).every((track) => track.muted === true)).toBe(true);
   });
 
   it("toggles one track without changing the others", () => {
-    const project = createDefaultProject();
-    const toggledTrack = project.tracks[4];
+    const project = {
+      ...createDefaultProject(),
+      tracks: [createTrack(0, undefined, false), createTrack(1, undefined, false), createTrack(2, undefined, false)],
+      channels: [createChannel(0)]
+    };
+    const toggledTrack = project.tracks[1];
     const next = applyOperation(project, { type: "toggle-mute", trackId: toggledTrack.id });
 
-    expect(next.tracks[4].muted).toBe(true);
-    expect(next.tracks[3].muted).toBe(false);
-    expect(next.tracks[5].muted).toBe(false);
+    expect(next.tracks[1].muted).toBe(true);
+    expect(next.tracks[0].muted).toBe(false);
+    expect(next.tracks[2].muted).toBe(false);
+  });
+
+  it("creates a channel when enabling a disabled playlist track", () => {
+    const project = createDefaultProject();
+    const disabledTrack = project.tracks[30];
+    const next = applyOperation(project, { type: "toggle-mute", trackId: disabledTrack.id });
+
+    expect(next.tracks[30].muted).toBe(false);
+    expect(next.channels).toHaveLength(project.channels.length + 1);
+    expect(next.channels.at(-1)?.name).toBe("Channel 2");
   });
 
   it("persists muted track state through project files", () => {
     const project = createDefaultProject();
-    const muted = applyOperation(project, { type: "toggle-mute", trackId: project.tracks[1].id });
+    const muted = applyOperation(project, { type: "toggle-mute", trackId: project.tracks[0].id });
     const restored = parseProjectFile(serializeProjectFile(muted));
 
-    expect(restored.tracks[1].muted).toBe(true);
-    expect(restored.tracks[0].muted).toBe(false);
+    expect(restored.tracks[0].muted).toBe(true);
   });
 
   it("defaults older project tracks without muted state to enabled", () => {
@@ -91,9 +134,7 @@ describe("project operations", () => {
         number: track.number,
         name: track.name,
         color: track.color,
-        solo: track.solo,
-        octave: track.octave,
-        steps: track.steps
+        solo: track.solo
       }))
     };
     const restored = parseProjectFile(JSON.stringify({
@@ -116,6 +157,135 @@ describe("project operations", () => {
 
     expect(getAudibleTracks(muted.tracks)).not.toContain(muted.tracks[0]);
     expect(getAudibleClips(clips, muted.tracks)).toEqual([clips[1]]);
+  });
+
+  it("deletes an unused pattern without changing other patterns", () => {
+    const project = {
+      ...createDefaultProject(),
+      patterns: [
+        { id: "pattern-a", name: "Pattern A", color: "#111111", notes: ["a"] },
+        { id: "pattern-b", name: "Pattern B", color: "#222222", notes: ["b"] },
+        { id: "pattern-c", name: "Pattern C", color: "#333333", notes: ["c"] }
+      ],
+      patternClips: []
+    };
+    const next = applyOperation(project, { type: "delete-pattern", patternId: "pattern-b" });
+
+    expect(next.patterns).toEqual([project.patterns[0], project.patterns[2]]);
+    expect(next.patterns.map((pattern) => pattern.id)).toEqual(["pattern-a", "pattern-c"]);
+  });
+
+  it("deletes a pattern and its playlist clips", () => {
+    const project = {
+      ...createDefaultProject(),
+      patterns: [
+        { id: "pattern-a", name: "Pattern A", color: "#111111", notes: [] },
+        { id: "pattern-b", name: "Pattern B", color: "#222222", notes: [] }
+      ],
+      patternClips: [
+        { id: "clip-a", patternId: "pattern-a", trackNumber: 1, startMeasure: 1, lengthMeasures: 1 },
+        { id: "clip-b", patternId: "pattern-b", trackNumber: 2, startMeasure: 1, lengthMeasures: 1 }
+      ]
+    };
+    const next = applyOperation(project, { type: "delete-pattern", patternId: "pattern-b" });
+
+    expect(next.patterns.map((pattern) => pattern.id)).toEqual(["pattern-a"]);
+    expect(next.patternClips).toEqual([project.patternClips[0]]);
+  });
+
+  it("selects the nearest remaining pattern after deleting the selected or open pattern", () => {
+    const patterns = [
+      { id: "pattern-a", name: "Pattern A", color: "#111111", notes: [] },
+      { id: "pattern-b", name: "Pattern B", color: "#222222", notes: [] },
+      { id: "pattern-c", name: "Pattern C", color: "#333333", notes: [] }
+    ];
+
+    expect(getNearestPatternIdAfterDeletion(patterns, "pattern-b")).toBe("pattern-c");
+    expect(getNearestPatternIdAfterDeletion(patterns, "pattern-c")).toBe("pattern-b");
+    expect(getPatternIdAfterDeletion("pattern-b", patterns, "pattern-b")).toBe("pattern-c");
+    expect(getPatternIdAfterDeletion("pattern-a", patterns, "pattern-b")).toBe("pattern-a");
+  });
+
+  it("creates a new default pattern when deleting the final remaining pattern", () => {
+    const fallbackPattern = createPattern(0, { id: "pattern-fallback" });
+    const project = {
+      ...createDefaultProject(),
+      patterns: [{ id: "pattern-only", name: "Only Pattern", color: "#111111", notes: ["note"] }],
+      patternClips: [{ id: "clip-only", patternId: "pattern-only", trackNumber: 1, startMeasure: 1, lengthMeasures: 1 }]
+    };
+    const next = applyOperation(project, {
+      type: "delete-pattern",
+      patternId: "pattern-only",
+      fallbackPattern
+    });
+
+    expect(next.patterns).toEqual([fallbackPattern]);
+    expect(next.patterns[0].name).toBe("Pattern 1");
+    expect(next.patternClips).toEqual([]);
+  });
+
+  it("adds a new pattern after deletion without reusing existing IDs", () => {
+    const project = createDefaultProject();
+    const addedPattern = createPattern(project.patterns.length, { id: "pattern-new" });
+    const deleted = applyOperation(project, { type: "delete-pattern", patternId: "pattern-1", fallbackPattern: createPattern(0) });
+    const next = applyOperation(deleted, { type: "add-pattern", pattern: addedPattern });
+
+    expect(next.patterns.some((pattern) => pattern.id === "pattern-new")).toBe(true);
+    expect(new Set(next.patterns.map((pattern) => pattern.id)).size).toBe(next.patterns.length);
+  });
+
+  it("persists pattern deletion through save and reopen", () => {
+    const project = {
+      ...createDefaultProject(),
+      patterns: [
+        { id: "pattern-a", name: "Pattern A", color: "#111111", notes: [] },
+        { id: "pattern-b", name: "Pattern B", color: "#222222", notes: [] }
+      ],
+      patternClips: [{ id: "clip-b", patternId: "pattern-b", trackNumber: 1, startMeasure: 1, lengthMeasures: 1 }]
+    };
+    const deleted = applyOperation(project, { type: "delete-pattern", patternId: "pattern-b" });
+    const restored = parseProjectFile(serializeProjectFile(deleted));
+
+    expect(restored.patterns.map((pattern) => pattern.id)).toEqual(["pattern-a"]);
+    expect(restored.patternClips).toEqual([]);
+  });
+
+  it("moves, renames, and recolors playlist pattern clips without changing other clips", () => {
+    const project = {
+      ...createDefaultProject(),
+      patternClips: [
+        { id: "clip-a", patternId: "pattern-1", trackNumber: 1, startMeasure: 1, lengthMeasures: 1 },
+        { id: "clip-b", patternId: "pattern-1", trackNumber: 2, startMeasure: 3, lengthMeasures: 2 }
+      ]
+    };
+    const moved = applyOperation(project, {
+      type: "move-pattern-clips",
+      updates: [{ clipId: "clip-b", trackNumber: 4, startMeasure: 8.5 }]
+    });
+    const renamed = applyOperation(moved, { type: "rename-pattern-clip", clipId: "clip-b", name: "Chorus Clip" });
+    const recolored = applyOperation(renamed, { type: "set-pattern-clip-color", clipId: "clip-b", color: "#67df6c" });
+
+    expect(recolored.patternClips[0]).toEqual(project.patternClips[0]);
+    expect(recolored.patternClips[1]).toMatchObject({
+      id: "clip-b",
+      trackNumber: 4,
+      startMeasure: 8.5,
+      name: "Chorus Clip",
+      color: "#67df6c"
+    });
+  });
+
+  it("duplicates and deletes selected playlist pattern clips", () => {
+    const project = {
+      ...createDefaultProject(),
+      patternClips: [{ id: "clip-a", patternId: "pattern-1", trackNumber: 1, startMeasure: 1, lengthMeasures: 1 }]
+    };
+    const duplicatedClip = { ...project.patternClips[0], id: "clip-b", startMeasure: 2 };
+    const duplicated = applyOperation(project, { type: "duplicate-pattern-clips", clips: [duplicatedClip] });
+    const deleted = applyOperation(duplicated, { type: "delete-pattern-clips", clipIds: ["clip-a"] });
+
+    expect(duplicated.patternClips.map((clip) => clip.id)).toEqual(["clip-a", "clip-b"]);
+    expect(deleted.patternClips).toEqual([duplicatedClip]);
   });
 
   it("converts note names into Web Audio frequencies", () => {

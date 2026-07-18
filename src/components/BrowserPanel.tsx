@@ -1,11 +1,12 @@
 import type { HintContent } from "../types/hint";
 
 interface BrowserPanelProps {
+  onClose: () => void;
   onHint: (hint: HintContent) => void;
   onHintClear: () => void;
 }
 
-export function BrowserPanel({ onHint, onHintClear }: BrowserPanelProps) {
+export function BrowserPanel({ onClose, onHint, onHintClear }: BrowserPanelProps) {
   const sections = ["Current Project", "Patterns", "Audio Files", "SoundFonts", "Scores", "States", "Dependencies"];
 
   return (
@@ -17,6 +18,16 @@ export function BrowserPanel({ onHint, onHintClear }: BrowserPanelProps) {
     >
       <div className="workspace-panel-title">
         <strong>Browser</strong>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Hide Browser"
+          title="Hide Browser (F8)"
+          onFocus={() => onHint({ title: "Hide Browser", detail: "Press F8 to show or hide the Browser." })}
+          onMouseEnter={() => onHint({ title: "Hide Browser", detail: "Press F8 to show or hide the Browser." })}
+        >
+          ×
+        </button>
       </div>
       <div className="browser-tree">
         {sections.map((section) => (

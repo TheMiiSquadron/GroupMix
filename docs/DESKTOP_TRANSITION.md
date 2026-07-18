@@ -7,7 +7,7 @@ GroupMix is now desktop-first. The existing React, TypeScript, Vite, Web Audio, 
 - `npm run dev:desktop` is the main development command.
 - `src-tauri/` contains the native shell, metadata, permissions, icons, and Rust commands.
 - The File menu exposes New, Open, Save, and Save As.
-- Project files use the original `.groupmix` extension.
+- Project files use the current `.gmxp` extension. Legacy `.groupmix` files remain readable and save forward to `.gmxp`.
 - Desktop autosave uses Tauri app data through `groupmix-state.json`.
 - Browser `localStorage` is still read and written so existing local browser data survives the transition.
 
@@ -26,4 +26,4 @@ GroupMix is now desktop-first. The existing React, TypeScript, Vite, Web Audio, 
 - Add recent files and project metadata.
 - Decide how the WebSocket server should be launched or packaged for production desktop sessions.
 - Add keyboard accelerators for common desktop file actions.
-- Expand `.groupmix` beyond the current `ProjectState` wrapper when clips, assets, and operation logs exist.
+- Expand `.gmxp` beyond the current `ProjectState` wrapper when clips, assets, and operation logs exist.

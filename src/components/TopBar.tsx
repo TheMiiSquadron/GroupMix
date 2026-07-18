@@ -57,6 +57,7 @@ export function TopBar({
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [metronomeMenuOpen, setMetronomeMenuOpen] = useState(false);
   const [positionMode, setPositionMode] = useState<"time" | "musical">("time");
+  const [playbackMode, setPlaybackMode] = useState<"pattern" | "song">("pattern");
   const fileMenuRef = useRef<HTMLDivElement | null>(null);
   const metronomeMenuRef = useRef<HTMLDivElement | null>(null);
   const timePosition = `0:${String(Math.floor(activeStep / 4)).padStart(2, "0")}:${String(
@@ -69,6 +70,7 @@ export function TopBar({
   const position = positionMode === "time" ? timePosition : musicalPosition;
   const positionLabel = positionMode === "time" ? "M:S:CS" : "B:S:T";
   const onlinePresence = presence.filter((user) => user.online);
+  const displayProjectName = projectName.replace(/^\[[^\]]+\]\s*/, "");
   const hintEvents = (nextHint: HintContent) => ({
     onFocus: () => onHint(nextHint),
     onMouseEnter: () => onHint(nextHint),
@@ -120,7 +122,7 @@ export function TopBar({
           </span>
           <div>
             <strong>GroupMix</strong>
-            <span>{projectName} *</span>
+            <span>{displayProjectName} *</span>
             <div className="hint-panel" aria-live="polite">
               <span>{hint.title}</span>
               {hint.detail ? <small>{hint.detail}</small> : null}
@@ -179,10 +181,20 @@ export function TopBar({
         </div>
 
         <div className="mode-stack" aria-label="Playback mode" {...hintEvents({ title: "Playback Mode", detail: "Switch between Pattern and Song mode." })}>
-          <button className="mode-button active" type="button">
+          <button
+            className={`mode-button mode-button-pat${playbackMode === "pattern" ? " active" : ""}`}
+            type="button"
+            aria-pressed={playbackMode === "pattern"}
+            onClick={() => setPlaybackMode("pattern")}
+          >
             PAT
           </button>
-          <button className="mode-button" type="button">
+          <button
+            className={`mode-button mode-button-song${playbackMode === "song" ? " active" : ""}`}
+            type="button"
+            aria-pressed={playbackMode === "song"}
+            onClick={() => setPlaybackMode("song")}
+          >
             SONG
           </button>
         </div>

@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { HintContent } from "../types/hint";
-import type { Track, TrackColor } from "../types/project";
+import type { Channel, TrackColor } from "../types/project";
 
 interface ChannelRackPanelProps {
-  tracks: Track[];
-  onCloneTrack: (trackId: string) => void;
-  onDeleteTrack: (trackId: string) => void;
-  onInsertTrackAfter: (trackId: string) => void;
-  onOpenPianoRoll: (trackId: string) => void;
-  onRandomizeTrackColor: (trackId: string) => void;
-  onRenameTrack: (trackId: string, name: string) => void;
-  onTrackColorChange: (trackId: string, color: TrackColor) => void;
+  channels: Channel[];
+  onClose: () => void;
+  onCloneChannel: (channelId: string) => void;
+  onDeleteChannel: (channelId: string) => void;
+  onAddChannel: () => void;
+  onInsertChannelAfter: (channelId: string) => void;
+  onOpenPianoRoll: (channelId: string) => void;
+  onRandomizeChannelColor: (channelId: string) => void;
+  onRenameChannel: (channelId: string, name: string) => void;
+  onChannelColorChange: (channelId: string, color: TrackColor) => void;
   onHint: (hint: HintContent) => void;
   onHintClear: () => void;
 }
@@ -24,20 +26,22 @@ const TRACK_COLOR_HEX: Record<TrackColor, string> = {
 };
 
 export function ChannelRackPanel({
-  tracks,
-  onCloneTrack,
-  onDeleteTrack,
-  onInsertTrackAfter,
+  channels,
+  onClose,
+  onCloneChannel,
+  onDeleteChannel,
+  onAddChannel,
+  onInsertChannelAfter,
   onOpenPianoRoll,
-  onRandomizeTrackColor,
-  onRenameTrack,
-  onTrackColorChange,
+  onRandomizeChannelColor,
+  onRenameChannel,
+  onChannelColorChange,
   onHint,
   onHintClear
 }: ChannelRackPanelProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [menu, setMenu] = useState<{ trackId: string; x: number; y: number } | null>(null);
-  const selectedTrack = tracks.find((track) => track.id === menu?.trackId) ?? null;
+  const [menu, setMenu] = useState<{ channelId: string; x: number; y: number } | null>(null);
+  const selectedChannel = channels.find((channel) => channel.id === menu?.channelId) ?? null;
 
   useEffect(() => {
     if (!menu) {
@@ -74,11 +78,11 @@ export function ChannelRackPanel({
     setMenu(null);
   };
 
-  const renameSelectedTrack = (track: Track) => {
-    const nextName = window.prompt("Rename channel", track.name)?.trim();
+  const renameSelectedChannel = (channel: Channel) => {
+    const nextName = window.prompt("Rename channel", channel.name)?.trim();
 
     if (nextName) {
-      onRenameTrack(track.id, nextName);
+      onRenameChannel(channel.id, nextName);
     }
   };
 
@@ -91,36 +95,66 @@ export function ChannelRackPanel({
     >
       <div className="workspace-panel-title">
         <strong>Channel Rack</strong>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Hide Channel Rack"
+          title="Hide Channel Rack (F6)"
+          onFocus={() => onHint({ title: "Hide Channel Rack", detail: "Press F6 to show or hide the Channel Rack." })}
+          onMouseEnter={() => onHint({ title: "Hide Channel Rack", detail: "Press F6 to show or hide the Channel Rack." })}
+        >
+          ×
+        </button>
       </div>
       <div className="channel-rack-list">
-        {tracks.slice(0, 8).map((track) => (
-          <div
-            className="channel-row"
-            key={track.id}
-            onMouseEnter={() => onHint({ title: track.name, detail: "Channel Rack instrument row." })}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              setMenu({ trackId: track.id, x: event.clientX, y: event.clientY });
-            }}
-          >
-            <span className={`channel-dot ${track.color}`} />
-            <span>{track.name}</span>
-            <div className="channel-steps" aria-hidden="true">
-              {track.steps.slice(0, 16).map((step) => (
-                <span className={step.active ? "active" : ""} key={step.id} />
-              ))}
+        {channels.length === 0 ? <p className="channel-rack-empty">No channels.</p> : null}
+        {channels.map((channel) => {
+          const channelName = /^Channel \d+$/.test(channel.name) ? `Channel ${channel.number}` : channel.name;
+
+          return (
+            <div
+              className="channel-row"
+              key={channel.id}
+              onMouseEnter={() => onHint({ title: channelName, detail: "Channel Rack instrument row." })}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenu({ channelId: channel.id, x: event.clientX, y: event.clientY });
+              }}
+            >
+              <span className={channel.muted ? "channel-enable-light muted" : "channel-enable-light"} aria-hidden="true" />
+              <span className="channel-knob" aria-hidden="true" />
+              <span className="channel-knob channel-knob-pan" aria-hidden="true" />
+              <span className="channel-mixer-slot">{channel.number}</span>
+              <span
+                className={`channel-name-box ${channel.color.startsWith("#") ? "" : channel.color}`}
+                style={channel.color.startsWith("#") ? { "--channel-color": channel.color } as CSSProperties : undefined}
+              >
+                {channelName}
+              </span>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      {selectedTrack ? (
+      <button
+        className="channel-add-button"
+        type="button"
+        onClick={onAddChannel}
+        aria-label="Add channel"
+        title="Add channel"
+        onFocus={() => onHint({ title: "Add Channel", detail: "Create a new Channel Rack row." })}
+        onMouseEnter={() => onHint({ title: "Add Channel", detail: "Create a new Channel Rack row." })}
+        onMouseLeave={onHintClear}
+      >
+        +
+      </button>
+      {selectedChannel ? (
         <div
           className="channel-context-menu"
           ref={menuRef}
           role="menu"
           style={{ left: menu?.x ?? 0, top: menu?.y ?? 0 }}
         >
-          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onOpenPianoRoll(selectedTrack.id))}>
+          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onOpenPianoRoll(selectedChannel.id))}>
             <span className="menu-check">✓</span>
             <span>Piano roll</span>
             <kbd>F7</kbd>
@@ -130,14 +164,14 @@ export function ChannelRackPanel({
             <span>Graph editor</span>
           </button>
           <hr />
-          <button type="button" role="menuitem" onClick={() => runMenuAction(() => renameSelectedTrack(selectedTrack))}>
+          <button type="button" role="menuitem" onClick={() => runMenuAction(() => renameSelectedChannel(selectedChannel))}>
             <span />
             <span>Rename, color and icon...</span>
           </button>
           <button
             type="button"
             role="menuitem"
-            onClick={() => runMenuAction(() => onRandomizeTrackColor(selectedTrack.id))}
+            onClick={() => runMenuAction(() => onRandomizeChannelColor(selectedChannel.id))}
           >
             <span />
             <span>Random color</span>
@@ -154,9 +188,9 @@ export function ChannelRackPanel({
                 <button
                   type="button"
                   key={color}
-                  aria-label={`Set ${selectedTrack.name} color to ${color}`}
+                  aria-label={`Set ${selectedChannel.name} color to ${color}`}
                   style={{ backgroundColor: TRACK_COLOR_HEX[color] }}
-                  onClick={() => runMenuAction(() => onTrackColorChange(selectedTrack.id, color))}
+                  onClick={() => runMenuAction(() => onChannelColorChange(selectedChannel.id, color))}
                 />
               ))}
             </div>
@@ -171,7 +205,7 @@ export function ChannelRackPanel({
             <span>Show waveform preview</span>
           </button>
           <hr />
-          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onInsertTrackAfter(selectedTrack.id))}>
+          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onInsertChannelAfter(selectedChannel.id))}>
             <span />
             <span>Insert</span>
             <span>›</span>
@@ -185,11 +219,11 @@ export function ChannelRackPanel({
             <span />
             <span>Patcherize</span>
           </button>
-          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onCloneTrack(selectedTrack.id))}>
+          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onCloneChannel(selectedChannel.id))}>
             <span />
             <span>Clone</span>
           </button>
-          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onDeleteTrack(selectedTrack.id))}>
+          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onDeleteChannel(selectedChannel.id))}>
             <span />
             <span>Delete...</span>
           </button>

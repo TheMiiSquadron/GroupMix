@@ -4,13 +4,16 @@ import type { PatternItem } from "../types/workspace";
 
 interface PatternListPanelProps {
   patterns: PatternItem[];
+  selectedPatternId: string;
   onAddPattern: () => void;
+  onClose: () => void;
   onClonePattern: (patternId: string) => void;
   onDeletePattern: (patternId: string) => void;
   onMovePattern: (patternId: string, direction: "up" | "down") => void;
   onPatternColorChange: (patternId: string, color: string) => void;
   onPatternNameChange: (patternId: string, name: string) => void;
   onOpenPianoRoll: (patternId: string) => void;
+  onPatternSelect: (patternId: string) => void;
   onRandomizePatternColor: (patternId: string) => void;
   onHint: (hint: HintContent) => void;
   onHintClear: () => void;
@@ -18,13 +21,16 @@ interface PatternListPanelProps {
 
 export function PatternListPanel({
   patterns,
+  selectedPatternId,
   onAddPattern,
+  onClose,
   onClonePattern,
   onDeletePattern,
   onMovePattern,
   onPatternColorChange,
   onPatternNameChange,
   onOpenPianoRoll,
+  onPatternSelect,
   onRandomizePatternColor,
   onHint,
   onHintClear
@@ -77,26 +83,40 @@ export function PatternListPanel({
     >
       <div className="workspace-panel-title">
         <strong>Patterns</strong>
-        <button
-          type="button"
-          onClick={onAddPattern}
-          title="Add Pattern"
-          aria-label="Add Pattern"
-          onFocus={() => onHint({ title: "Add Pattern", detail: "Create a new pattern." })}
-          onMouseEnter={() => onHint({ title: "Add Pattern", detail: "Create a new pattern." })}
-        >
-          +
-        </button>
+        <div className="workspace-panel-actions">
+          <button
+            type="button"
+            onClick={onAddPattern}
+            title="Add Pattern"
+            aria-label="Add Pattern"
+            onFocus={() => onHint({ title: "Add Pattern", detail: "Create a new pattern." })}
+            onMouseEnter={() => onHint({ title: "Add Pattern", detail: "Create a new pattern." })}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            title="Hide Pattern List"
+            aria-label="Hide Pattern List"
+            onFocus={() => onHint({ title: "Hide Patterns", detail: "Hide the Pattern List panel." })}
+            onMouseEnter={() => onHint({ title: "Hide Patterns", detail: "Hide the Pattern List panel." })}
+          >
+            ×
+          </button>
+        </div>
       </div>
       <div className="pattern-list">
         {patterns.map((pattern) => (
           <div
-            className="pattern-list-item"
+            className={pattern.id === selectedPatternId ? "pattern-list-item selected" : "pattern-list-item"}
             key={pattern.id}
+            onClick={() => onPatternSelect(pattern.id)}
             onMouseEnter={() => onHint({ title: pattern.name, detail: "Double-click to open Piano Roll." })}
             onDoubleClick={() => onOpenPianoRoll(pattern.id)}
             onContextMenu={(event) => {
               event.preventDefault();
+              onPatternSelect(pattern.id);
               setMenu({ patternId: pattern.id, x: event.clientX, y: event.clientY });
             }}
           >
@@ -107,6 +127,7 @@ export function PatternListPanel({
               aria-label={`Drag ${pattern.name} to Playlist`}
               role="button"
               tabIndex={0}
+              onClick={(event) => event.stopPropagation()}
               onDragStart={(event) => {
                 event.dataTransfer.setData("application/groupmix-pattern", pattern.id);
                 event.dataTransfer.effectAllowed = "copy";
@@ -121,6 +142,7 @@ export function PatternListPanel({
               data-pattern-color-input={pattern.id}
               aria-label={`${pattern.name} color`}
               onChange={(event) => onPatternColorChange(pattern.id, event.target.value)}
+              onClick={(event) => event.stopPropagation()}
               onDoubleClick={(event) => event.stopPropagation()}
             />
             <input
@@ -129,6 +151,7 @@ export function PatternListPanel({
               value={pattern.name}
               aria-label={`${pattern.name} name`}
               onChange={(event) => onPatternNameChange(pattern.id, event.target.value)}
+              onClick={(event) => event.stopPropagation()}
               onDoubleClick={(event) => event.stopPropagation()}
             />
           </div>
@@ -202,7 +225,14 @@ export function PatternListPanel({
           <button type="button" role="menuitem" onClick={() => runMenuAction(() => onClonePattern(selectedPattern.id))}>
             <span>Clone</span>
           </button>
-          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onDeletePattern(selectedPattern.id))}>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={(event) => {
+              event.stopPropagation();
+              runMenuAction(() => onDeletePattern(selectedPattern.id));
+            }}
+          >
             <span>Delete</span>
           </button>
           <hr />
