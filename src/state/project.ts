@@ -14,6 +14,8 @@ export const TOTAL_STEPS = 16;
 export const DEFAULT_PROJECT_TRACK_COUNT = 500;
 export const DEFAULT_ENABLED_TRACK_COUNT = 30;
 export const DEFAULT_CHANNEL_COLOR = "#485156";
+export const DEFAULT_CHANNEL_PAN = 0;
+export const DEFAULT_CHANNEL_VOLUME = 0.78;
 
 const trackColors: TrackColor[] = ["cyan", "green", "amber", "violet", "rose"];
 
@@ -62,6 +64,8 @@ export function createChannel(index: number, name = `Channel ${index + 1}`, mute
     color: index === 0 ? DEFAULT_CHANNEL_COLOR : trackColors[index % trackColors.length],
     muted,
     solo: false,
+    pan: DEFAULT_CHANNEL_PAN,
+    volume: DEFAULT_CHANNEL_VOLUME,
     octave,
     steps: createSteps(name, octave)
   };
@@ -246,6 +250,24 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
           channel.id === operation.channelId ? { ...channel, color: operation.color } : channel
         )
       });
+    case "set-channel-pan":
+      return withUpdate({
+        ...project,
+        channels: project.channels.map((channel) =>
+          channel.id === operation.channelId
+            ? { ...channel, pan: Math.min(1, Math.max(-1, operation.pan)) }
+            : channel
+        )
+      });
+    case "set-channel-volume":
+      return withUpdate({
+        ...project,
+        channels: project.channels.map((channel) =>
+          channel.id === operation.channelId
+            ? { ...channel, volume: Math.min(1, Math.max(0, operation.volume)) }
+            : channel
+        )
+      });
     case "toggle-solo":
       return withUpdate({
         ...project,
@@ -416,6 +438,8 @@ export function normalizeProject(project: ProjectState): ProjectState {
     number: channel.number ?? index + 1,
     muted: channel.muted ?? false,
     solo: channel.solo ?? false,
+    pan: channel.pan ?? DEFAULT_CHANNEL_PAN,
+    volume: channel.volume ?? DEFAULT_CHANNEL_VOLUME,
     octave: channel.octave ?? 3,
     steps: channel.steps ?? createSteps(channel.name ?? `Channel ${index + 1}`, channel.octave ?? 3)
   }));

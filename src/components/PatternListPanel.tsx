@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { HintContent } from "../types/hint";
 import type { PatternItem } from "../types/workspace";
 
@@ -74,6 +74,72 @@ export function PatternListPanel({
     setMenu(null);
   };
 
+  const renameSelectedPattern = (pattern: PatternItem) => {
+    const nextName = window.prompt("Rename pattern", pattern.name)?.trim();
+
+    if (nextName) {
+      onPatternNameChange(pattern.id, nextName);
+    }
+  };
+
+  const startPatternDrag = (event: ReactPointerEvent<HTMLElement>, pattern: PatternItem) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let didDrag = false;
+
+    onPatternSelect(pattern.id);
+
+    const movePattern = (moveEvent: PointerEvent) => {
+      const distance = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
+
+      if (distance < 5) {
+        return;
+      }
+
+      didDrag = true;
+      document.body.classList.add("pattern-internal-dragging");
+      onHint({ title: pattern.name, detail: "Release over a Playlist track to place this pattern." });
+    };
+
+    const stopPatternDrag = (upEvent: PointerEvent) => {
+      document.body.classList.remove("pattern-internal-dragging");
+      window.removeEventListener("pointermove", movePattern);
+      window.removeEventListener("pointerup", stopPatternDrag);
+      window.removeEventListener("pointercancel", cancelPatternDrag);
+
+      if (!didDrag) {
+        return;
+      }
+
+      window.dispatchEvent(
+        new CustomEvent("groupmix:pattern-drop", {
+          detail: {
+            clientX: upEvent.clientX,
+            clientY: upEvent.clientY,
+            patternId: pattern.id
+          }
+        })
+      );
+      onHintClear();
+    };
+
+    const cancelPatternDrag = () => {
+      document.body.classList.remove("pattern-internal-dragging");
+      window.removeEventListener("pointermove", movePattern);
+      window.removeEventListener("pointerup", stopPatternDrag);
+      window.removeEventListener("pointercancel", cancelPatternDrag);
+      onHintClear();
+    };
+
+    window.addEventListener("pointermove", movePattern);
+    window.addEventListener("pointerup", stopPatternDrag);
+    window.addEventListener("pointercancel", cancelPatternDrag);
+  };
+
   return (
     <aside
       className="pattern-list-panel"
@@ -112,8 +178,9 @@ export function PatternListPanel({
             className={pattern.id === selectedPatternId ? "pattern-list-item selected" : "pattern-list-item"}
             key={pattern.id}
             onClick={() => onPatternSelect(pattern.id)}
-            onMouseEnter={() => onHint({ title: pattern.name, detail: "Double-click to open Piano Roll." })}
+            onMouseEnter={() => onHint({ title: pattern.name, detail: "Drag to Playlist. Double-click to open Piano Roll." })}
             onDoubleClick={() => onOpenPianoRoll(pattern.id)}
+            onPointerDown={(event) => startPatternDrag(event, pattern)}
             onContextMenu={(event) => {
               event.preventDefault();
               onPatternSelect(pattern.id);
@@ -122,15 +189,14 @@ export function PatternListPanel({
           >
             <span
               className="pattern-drag-handle"
-              draggable
               title="Drag pattern to Playlist"
               aria-label={`Drag ${pattern.name} to Playlist`}
               role="button"
               tabIndex={0}
               onClick={(event) => event.stopPropagation()}
-              onDragStart={(event) => {
-                event.dataTransfer.setData("application/groupmix-pattern", pattern.id);
-                event.dataTransfer.effectAllowed = "copy";
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                startPatternDrag(event, pattern);
               }}
             >
               ▾
@@ -141,19 +207,32 @@ export function PatternListPanel({
               value={pattern.color}
               data-pattern-color-input={pattern.id}
               aria-label={`${pattern.name} color`}
+              draggable={false}
               onChange={(event) => onPatternColorChange(pattern.id, event.target.value)}
               onClick={(event) => event.stopPropagation()}
               onDoubleClick={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
             />
-            <input
-              className="pattern-name-input"
-              type="text"
-              value={pattern.name}
-              aria-label={`${pattern.name} name`}
-              onChange={(event) => onPatternNameChange(pattern.id, event.target.value)}
-              onClick={(event) => event.stopPropagation()}
-              onDoubleClick={(event) => event.stopPropagation()}
-            />
+            <button
+              className="pattern-name-input pattern-name-button"
+              type="button"
+              aria-label={`${pattern.name} pattern`}
+              title="Drag to Playlist. Right-click to rename or recolor."
+              onClick={(event) => {
+                event.stopPropagation();
+                onPatternSelect(pattern.id);
+              }}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                onOpenPianoRoll(pattern.id);
+              }}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                startPatternDrag(event, pattern);
+              }}
+            >
+              {pattern.name}
+            </button>
           </div>
         ))}
       </div>
@@ -180,7 +259,7 @@ export function PatternListPanel({
           <button type="button" role="menuitem" disabled>
             <span>Select in playlist</span>
           </button>
-          <button type="button" role="menuitem" onClick={() => runMenuAction(() => onOpenPianoRoll(selectedPattern.id))}>
+          <button type="button" role="menuitem" onClick={() => runMenuAction(() => renameSelectedPattern(selectedPattern))}>
             <span>Rename and color...</span>
             <kbd>F2</kbd>
           </button>

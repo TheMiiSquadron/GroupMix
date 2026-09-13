@@ -24,6 +24,8 @@ export interface Channel {
   color: TrackColor;
   muted: boolean;
   solo: boolean;
+  pan: number;
+  volume: number;
   octave: number;
   steps: SequencerStep[];
 }
@@ -67,6 +69,8 @@ export type ProjectOperation =
   | { type: "remove-channel"; channelId: string }
   | { type: "rename-channel"; channelId: string; name: string }
   | { type: "set-channel-color"; channelId: string; color: TrackColor }
+  | { type: "set-channel-pan"; channelId: string; pan: number }
+  | { type: "set-channel-volume"; channelId: string; volume: number }
   | { type: "toggle-channel-step"; channelId: string; stepId: string }
   | { type: "set-channel-step-pitch"; channelId: string; stepId: string; pitch: string }
   | { type: "add-pattern"; pattern: PatternItem }

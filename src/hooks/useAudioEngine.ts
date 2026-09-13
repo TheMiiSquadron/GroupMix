@@ -12,6 +12,7 @@ interface MetronomeSettings {
 function playTone(context: AudioContext, channel: Channel, frequency: number) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
+  const pan = context.createStereoPanner();
   const filter = context.createBiquadFilter();
 
   oscillator.type = channel.name.toLowerCase().includes("bass") ? "sawtooth" : "triangle";
@@ -19,13 +20,18 @@ function playTone(context: AudioContext, channel: Channel, frequency: number) {
   filter.type = "lowpass";
   filter.frequency.value = channel.name.toLowerCase().includes("kick") ? 180 : 2400;
 
+  pan.pan.setValueAtTime(channel.pan, context.currentTime);
   gain.gain.setValueAtTime(0.0001, context.currentTime);
-  gain.gain.exponentialRampToValueAtTime(channel.name.toLowerCase().includes("kick") ? 0.28 : 0.16, context.currentTime + 0.01);
+  gain.gain.exponentialRampToValueAtTime(
+    (channel.name.toLowerCase().includes("kick") ? 0.28 : 0.16) * channel.volume,
+    context.currentTime + 0.01
+  );
   gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
 
   oscillator.connect(filter);
   filter.connect(gain);
-  gain.connect(context.destination);
+  gain.connect(pan);
+  pan.connect(context.destination);
   oscillator.start();
   oscillator.stop(context.currentTime + 0.18);
 }

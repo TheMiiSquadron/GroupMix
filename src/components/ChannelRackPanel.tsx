@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { HintContent } from "../types/hint";
 import type { Channel, TrackColor } from "../types/project";
 
@@ -13,6 +13,8 @@ interface ChannelRackPanelProps {
   onRandomizeChannelColor: (channelId: string) => void;
   onRenameChannel: (channelId: string, name: string) => void;
   onChannelColorChange: (channelId: string, color: TrackColor) => void;
+  onChannelPanChange: (channelId: string, pan: number) => void;
+  onChannelVolumeChange: (channelId: string, volume: number) => void;
   onHint: (hint: HintContent) => void;
   onHintClear: () => void;
 }
@@ -25,6 +27,132 @@ const TRACK_COLOR_HEX: Record<TrackColor, string> = {
   violet: "#a879e6"
 };
 
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function formatPan(pan: number) {
+  if (Math.abs(pan) < 0.01) {
+    return "Center";
+  }
+
+  return `${Math.round(Math.abs(pan) * 100)}% ${pan < 0 ? "L" : "R"}`;
+}
+
+function formatVolume(volume: number) {
+  return `${Math.round(volume * 100)}%`;
+}
+
+interface ChannelKnobProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  formatValue: (value: number) => string;
+  onChange: (value: number) => void;
+  onHint: (hint: HintContent) => void;
+  onHintClear: () => void;
+}
+
+function ChannelKnob({
+  label,
+  value,
+  min,
+  max,
+  step,
+  formatValue,
+  onChange,
+  onHint,
+  onHintClear
+}: ChannelKnobProps) {
+  const startDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startValue = value;
+    const dragScale = (max - min) / 140;
+
+    const moveKnob = (moveEvent: PointerEvent) => {
+      const delta = startX - moveEvent.clientX + startY - moveEvent.clientY;
+      const nextValue = clamp(startValue + delta * dragScale, min, max);
+
+      onChange(nextValue);
+      onHint({ title: label, detail: formatValue(nextValue) });
+    };
+
+    const stopDrag = () => {
+      window.removeEventListener("pointermove", moveKnob);
+      window.removeEventListener("pointerup", stopDrag);
+      window.removeEventListener("pointercancel", stopDrag);
+    };
+
+    window.addEventListener("pointermove", moveKnob);
+    window.addEventListener("pointerup", stopDrag);
+    window.addEventListener("pointercancel", stopDrag);
+  };
+
+  const nudge = (direction: number) => {
+    const nextValue = clamp(value + step * direction, min, max);
+
+    onChange(nextValue);
+    onHint({ title: label, detail: formatValue(nextValue) });
+  };
+
+  const percent = (value - min) / (max - min);
+  const angle = -135 + percent * 270;
+
+  return (
+    <button
+      type="button"
+      className="channel-knob"
+      aria-label={`${label}: ${formatValue(value)}`}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      role="slider"
+      title={`${label}: ${formatValue(value)}`}
+      style={{ "--knob-angle": `${angle}deg` } as CSSProperties}
+      onFocus={() => onHint({ title: label, detail: formatValue(value) })}
+      onMouseEnter={() => onHint({ title: label, detail: formatValue(value) })}
+      onMouseLeave={onHintClear}
+      onPointerDown={startDrag}
+      onWheel={(event) => {
+        event.preventDefault();
+        nudge(event.deltaY < 0 ? 1 : -1);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowUp" || event.key === "ArrowRight") {
+          event.preventDefault();
+          nudge(1);
+        }
+
+        if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
+          event.preventDefault();
+          nudge(-1);
+        }
+
+        if (event.key === "Home") {
+          event.preventDefault();
+          onChange(min);
+        }
+
+        if (event.key === "End") {
+          event.preventDefault();
+          onChange(max);
+        }
+      }}
+    />
+  );
+}
+
 export function ChannelRackPanel({
   channels,
   onClose,
@@ -36,6 +164,8 @@ export function ChannelRackPanel({
   onRandomizeChannelColor,
   onRenameChannel,
   onChannelColorChange,
+  onChannelPanChange,
+  onChannelVolumeChange,
   onHint,
   onHintClear
 }: ChannelRackPanelProps) {
@@ -122,8 +252,28 @@ export function ChannelRackPanel({
               }}
             >
               <span className={channel.muted ? "channel-enable-light muted" : "channel-enable-light"} aria-hidden="true" />
-              <span className="channel-knob" aria-hidden="true" />
-              <span className="channel-knob channel-knob-pan" aria-hidden="true" />
+              <ChannelKnob
+                label={`${channelName} Pan`}
+                value={channel.pan}
+                min={-1}
+                max={1}
+                step={0.05}
+                formatValue={formatPan}
+                onChange={(pan) => onChannelPanChange(channel.id, pan)}
+                onHint={onHint}
+                onHintClear={onHintClear}
+              />
+              <ChannelKnob
+                label={`${channelName} Volume`}
+                value={channel.volume}
+                min={0}
+                max={1}
+                step={0.02}
+                formatValue={formatVolume}
+                onChange={(volume) => onChannelVolumeChange(channel.id, volume)}
+                onHint={onHint}
+                onHintClear={onHintClear}
+              />
               <span className="channel-mixer-slot">{channel.number}</span>
               <span
                 className={`channel-name-box ${channel.color.startsWith("#") ? "" : channel.color}`}

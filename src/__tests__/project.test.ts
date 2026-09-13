@@ -95,11 +95,66 @@ describe("project operations", () => {
     expect(project.channels).toHaveLength(1);
     expect(project.channels[0].name).toBe("Channel 1");
     expect(project.channels[0].color).toBe("#485156");
+    expect(project.channels[0].pan).toBe(0);
+    expect(project.channels[0].volume).toBe(0.78);
     expect(project.patterns[0].color).toBe("#485156");
     expect(project.tracks[0].muted).toBe(false);
     expect(project.tracks[0].number).toBe(1);
     expect(project.tracks.slice(0, 30).every((track) => track.muted === false)).toBe(true);
     expect(project.tracks.slice(30).every((track) => track.muted === true)).toBe(true);
+  });
+
+  it("updates channel pan and volume while clamping values", () => {
+    const project = createDefaultProject();
+    const channelId = project.channels[0].id;
+    const adjusted = applyOperation(project, { type: "set-channel-pan", channelId, pan: -0.4 });
+    const loud = applyOperation(adjusted, { type: "set-channel-volume", channelId, volume: 0.92 });
+    const clampedPan = applyOperation(loud, { type: "set-channel-pan", channelId, pan: 3 });
+    const clampedVolume = applyOperation(clampedPan, { type: "set-channel-volume", channelId, volume: -1 });
+
+    expect(adjusted.channels[0].pan).toBe(-0.4);
+    expect(loud.channels[0].volume).toBe(0.92);
+    expect(clampedPan.channels[0].pan).toBe(1);
+    expect(clampedVolume.channels[0].volume).toBe(0);
+  });
+
+  it("persists channel pan and volume through project files", () => {
+    const project = createDefaultProject();
+    const channelId = project.channels[0].id;
+    const adjusted = applyOperation(
+      applyOperation(project, { type: "set-channel-pan", channelId, pan: 0.35 }),
+      { type: "set-channel-volume", channelId, volume: 0.64 }
+    );
+    const restored = parseProjectFile(serializeProjectFile(adjusted));
+
+    expect(restored.channels[0].pan).toBe(0.35);
+    expect(restored.channels[0].volume).toBe(0.64);
+  });
+
+  it("defaults older project channels without pan and volume to centered and 78%", () => {
+    const project = createDefaultProject();
+    const legacyProject = {
+      ...project,
+      channels: project.channels.map((channel) => ({
+        id: channel.id,
+        number: channel.number,
+        name: channel.name,
+        color: channel.color,
+        muted: channel.muted,
+        solo: channel.solo,
+        octave: channel.octave,
+        steps: channel.steps
+      }))
+    };
+    const restored = parseProjectFile(JSON.stringify({
+      app: "GroupMix",
+      formatVersion: 1,
+      savedAt: new Date().toISOString(),
+      project: legacyProject
+    }));
+
+    expect(restored.channels[0].pan).toBe(0);
+    expect(restored.channels[0].volume).toBe(0.78);
   });
 
   it("toggles one track without changing the others", () => {

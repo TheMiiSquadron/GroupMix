@@ -53,6 +53,12 @@ interface ClipContextMenuState {
   y: number;
 }
 
+interface PatternDropEventDetail {
+  clientX: number;
+  clientY: number;
+  patternId: string;
+}
+
 const SNAP_GRID_DIVISOR: Record<SnapOption, number> = {
   Line: 8,
   Cell: 4,
@@ -132,12 +138,12 @@ export function PlaylistPanel({
   );
   const selectedClipSet = useMemo(() => new Set(effectiveSelectedClipIds), [effectiveSelectedClipIds]);
 
-  const getTrackHeight = (trackNumber: number) => trackHeights[trackNumber] ?? DEFAULT_TRACK_HEIGHT;
-  const getSnapMeasure = () => {
+  const getTrackHeight = useCallback((trackNumber: number) => trackHeights[trackNumber] ?? DEFAULT_TRACK_HEIGHT, [trackHeights]);
+  const getSnapMeasure = useCallback(() => {
     const divisor = SNAP_GRID_DIVISOR[snap];
     return divisor > 0 ? 1 / divisor : 0;
-  };
-  const snapMeasure = (measure: number) => {
+  }, [snap]);
+  const snapMeasure = useCallback((measure: number) => {
     const grid = getSnapMeasure();
 
     if (!grid) {
@@ -145,7 +151,7 @@ export function PlaylistPanel({
     }
 
     return Math.round(measure / grid) * grid;
-  };
+  }, [getSnapMeasure]);
   const getTrackTop = (trackNumber: number) => {
     let top = 0;
 
@@ -159,7 +165,7 @@ export function PlaylistPanel({
 
     return top;
   };
-  const getTrackAtY = (timelineY: number) => {
+  const getTrackAtY = useCallback((timelineY: number) => {
     let top = 0;
 
     for (const track of tracks) {
@@ -173,8 +179,8 @@ export function PlaylistPanel({
     }
 
     return tracks.at(-1) ?? null;
-  };
-  const getTimelinePoint = (clientX: number, clientY: number) => {
+  }, [getTrackHeight, tracks]);
+  const getTimelinePoint = useCallback((clientX: number, clientY: number) => {
     const gridElement = gridRef.current;
 
     if (!gridElement) {
@@ -187,7 +193,7 @@ export function PlaylistPanel({
       x: Math.max(0, clientX - gridRect.left - trackHeaderWidth),
       y: Math.max(0, clientY - gridRect.top - RULER_HEIGHT)
     };
-  };
+  }, [trackHeaderWidth]);
   const getClipRect = (clip: PatternClip) => {
     const top = getTrackTop(clip.trackNumber);
     const height = getTrackHeight(clip.trackNumber);
@@ -475,21 +481,84 @@ export function PlaylistPanel({
     window.addEventListener("pointercancel", stopRulerSeek);
   };
 
+  const getDraggedPatternId = (dataTransfer: DataTransfer) => {
+    const customPatternId = dataTransfer.getData("application/groupmix-pattern");
+    const plainPatternId = dataTransfer.getData("text/plain");
+
+    if (customPatternId && patternsById.has(customPatternId)) {
+      return customPatternId;
+    }
+
+    if (plainPatternId && patternsById.has(plainPatternId)) {
+      return plainPatternId;
+    }
+
+    return "";
+  };
+
+  const acceptPatternDrag = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
   const handlePatternDrop = (event: React.DragEvent<HTMLDivElement>, trackNumber: number) => {
-    const patternId = event.dataTransfer.getData("application/groupmix-pattern");
+    const patternId = getDraggedPatternId(event.dataTransfer);
 
     if (!patternId) {
       return;
     }
 
     event.preventDefault();
+    event.stopPropagation();
 
-    const laneRect = event.currentTarget.getBoundingClientRect();
-    const droppedMeasure = Math.floor((event.clientX - laneRect.left) / measureWidth) + 1;
+    const timelinePoint = getTimelinePoint(event.clientX, event.clientY);
+    const rawMeasure = timelinePoint.x / measureWidth + 1;
+    const snappedMeasure = snapMeasure(rawMeasure);
+    const droppedMeasure = Number.isFinite(snappedMeasure) ? snappedMeasure : rawMeasure;
     const startMeasure = Math.min(MEASURE_COUNT, Math.max(1, droppedMeasure));
 
     onPatternDrop(patternId, trackNumber, startMeasure);
   };
+
+  useEffect(() => {
+    const handleInternalPatternDrop = (event: Event) => {
+      const detail = (event as CustomEvent<PatternDropEventDetail>).detail;
+      const gridElement = gridRef.current;
+
+      if (!detail || !gridElement || !patternsById.has(detail.patternId)) {
+        return;
+      }
+
+      const gridRect = gridElement.getBoundingClientRect();
+      const insideHorizontal = detail.clientX >= gridRect.left && detail.clientX <= gridRect.right;
+      const insideVertical = detail.clientY >= gridRect.top + RULER_HEIGHT && detail.clientY <= gridRect.bottom;
+
+      if (!insideHorizontal || !insideVertical) {
+        return;
+      }
+
+      const timelinePoint = getTimelinePoint(detail.clientX, detail.clientY);
+      const track = getTrackAtY(timelinePoint.y);
+
+      if (!track) {
+        return;
+      }
+
+      const rawMeasure = timelinePoint.x / measureWidth + 1;
+      const snappedMeasure = snapMeasure(rawMeasure);
+      const droppedMeasure = Number.isFinite(snappedMeasure) ? snappedMeasure : rawMeasure;
+      const startMeasure = Math.min(MEASURE_COUNT, Math.max(1, droppedMeasure));
+
+      onPatternDrop(detail.patternId, track.number, startMeasure);
+    };
+
+    window.addEventListener("groupmix:pattern-drop", handleInternalPatternDrop);
+
+    return () => {
+      window.removeEventListener("groupmix:pattern-drop", handleInternalPatternDrop);
+    };
+  }, [getTimelinePoint, getTrackAtY, measureWidth, onPatternDrop, patternsById, snapMeasure]);
 
   const startClipResize = (pointerDownEvent: React.PointerEvent<HTMLButtonElement>, clip: PatternClip) => {
     pointerDownEvent.preventDefault();
@@ -711,6 +780,9 @@ export function PlaylistPanel({
             <div
               className="playlist-track-row"
               key={track.id}
+              onDragEnter={acceptPatternDrag}
+              onDragOver={acceptPatternDrag}
+              onDrop={(event) => handlePatternDrop(event, track.number)}
               style={
                 {
                   "--track-height": `${getTrackHeight(track.number)}px`
@@ -764,12 +836,8 @@ export function PlaylistPanel({
                 className="playlist-track-lane"
                 aria-label={`${track.name} arrangement lane`}
                 onPointerDown={startMarqueeSelection}
-                onDragOver={(event) => {
-                  if (event.dataTransfer.types.includes("application/groupmix-pattern")) {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "copy";
-                  }
-                }}
+                onDragEnter={acceptPatternDrag}
+                onDragOver={acceptPatternDrag}
                 onDrop={(event) => handlePatternDrop(event, track.number)}
               >
                 {patternClips
@@ -795,6 +863,7 @@ export function PlaylistPanel({
                         role="button"
                         tabIndex={0}
                         key={clip.id}
+                        aria-label={`Pattern clip ${displayName}`}
                         style={
                           {
                             "--clip-left": `${(clip.startMeasure - 1) * measureWidth}px`,
@@ -804,13 +873,26 @@ export function PlaylistPanel({
                         }
                         aria-selected={selected}
                         onContextMenu={(event) => openClipContextMenu(event, clip)}
-                        onDoubleClick={() => onPatternOpen(pattern.id)}
+                        onDoubleClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          onPatternOpen(pattern.id);
+                        }}
                         onMouseEnter={() => {
                           setHoveredClipId(clip.id);
                           onHint({ title: displayName, detail: "Click to select. Drag to move. Double-click for Piano Roll." });
                         }}
                         onMouseLeave={() => setHoveredClipId(null)}
-                        onPointerDown={(event) => startClipDrag(event, clip)}
+                        onPointerDown={(event) => {
+                          if (event.detail >= 2) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            onPatternOpen(pattern.id);
+                            return;
+                          }
+
+                          startClipDrag(event, clip);
+                        }}
                         onKeyDown={(event) => {
                           if (event.key === "Enter") {
                             onPatternOpen(pattern.id);
