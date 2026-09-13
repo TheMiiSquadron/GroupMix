@@ -2608,7 +2608,7 @@ No feature should be considered complete until it has been validated on every su
 
 Development Machines
 
-💻 Envy
+💻 Windows laptop test machine
 Windows
 
 🍎 Orion
@@ -2957,7 +2957,7 @@ This note is documentation only.
 
 GroupMix may eventually move away from being a desktop WebView application while preserving the current visual direction and user experience.
 
-The current React/Tauri version should be treated as both a working prototype and a visual reference for the future native application.
+The current React/Electron version should be treated as both a working prototype and a visual reference for the future native application.
 
 The goal is not to throw away the look of GroupMix.
 
@@ -2971,7 +2971,7 @@ Current direction:
 
 React UI
 
-Tauri desktop shell
+Electron desktop shell
 
 Web Audio for early playback
 
@@ -3009,7 +3009,7 @@ The core project, audio, and collaboration systems should become stable foundati
 
 Do not rewrite everything too early.
 
-First, use React/Tauri to:
+First, use React/Electron to:
 
 - Prove the workflow
 - Build the FL Studio-inspired layout
@@ -3024,7 +3024,7 @@ Once the interface and workflow stabilize, begin moving deeper systems out of th
 # Suggested Migration Order
 
 1.
-Keep React/Tauri for UI while GroupMix is still evolving.
+Keep React/Electron for UI while GroupMix is still evolving.
 
 2.
 Separate the project model and command system from React components.
@@ -3143,7 +3143,7 @@ Commands should be centralized so they can be triggered by:
 
 # Design Philosophy
 
-Do not migrate away from React/Tauri just for purity.
+Do not migrate away from React/Electron just for purity.
 
 Migrate only when the app needs capabilities that are difficult or limiting in the current WebView-based architecture.
 

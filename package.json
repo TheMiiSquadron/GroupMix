@@ -4,34 +4,31 @@
   "private": true,
   "description": "A standalone collaborative music sequencer prototype.",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "install:all": "npm install",
     "dev": "concurrently \"npm run dev:client\" \"npm run dev:server\"",
-    "dev:desktop": "concurrently \"npm run dev:server\" \"tauri dev\"",
+    "dev:desktop": "concurrently -k \"npm run dev:client\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "dev:client": "vite",
     "dev:server": "tsx watch server/src/index.ts",
     "build": "npm run build:client && npm run build:server",
     "build:client": "tsc -b && vite build",
-    "build:desktop": "npm run build:server && tauri build",
+    "build:desktop": "npm run build && electron-builder",
     "build:server": "tsc -p server/tsconfig.json",
-    "tauri:check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "electron:check": "node -e \"console.log(require('electron/package.json').version)\"",
+    "smoke:desktop": "electron electron/smoke.cjs",
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.11.1",
-    "@tauri-apps/plugin-dialog": "^2.7.1",
-    "@tauri-apps/plugin-store": "^2.4.3",
-    "@tauri-apps/plugin-window-state": "^2.4.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "ws": "^8.18.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@tauri-apps/cli": "^2.11.4",
     "@testing-library/react": "^16.1.0",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.12",
@@ -39,6 +36,8 @@
     "@types/ws": "^8.5.13",
     "@vitejs/plugin-react": "^6.0.3",
     "concurrently": "^9.1.0",
+    "electron": "^33.4.11",
+    "electron-builder": "^26.15.3",
     "eslint": "^10.7.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.3",
@@ -47,6 +46,38 @@
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.64.0",
     "vite": "^8.1.5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "wait-on": "^9.1.0"
+  },
+  "build": {
+    "appId": "studio.groupmix.desktop",
+    "productName": "GroupMix",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "server/dist/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icons/icon.ico"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "assets/icons/icon.icns"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icons/icon.png"
+    }
   }
 }

@@ -1,6 +1,10 @@
 node_modules/
+.npm-cache/
+.cargo-home/
 dist/
 server/dist/
+release/
+release-*/
 .env
 .env.local
 .DS_Store

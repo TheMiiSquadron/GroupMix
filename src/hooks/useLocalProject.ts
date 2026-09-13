@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
-import { isDesktopRuntime, loadLastDesktopProject, saveLastDesktopProject } from "../desktop/tauri";
+import { isDesktopRuntime, loadLastDesktopProject, saveLastDesktopProject } from "../desktop";
 import { loadBrowserProject, saveBrowserProject } from "../persistence/browserStorage";
 import { applyOperation, createDefaultProject, normalizeProject } from "../state/project";
 import type { ProjectOperation, ProjectState } from "../types/project";

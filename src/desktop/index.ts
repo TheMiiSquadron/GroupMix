@@ -1,8 +1,7 @@
-import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
-import { LazyStore } from "@tauri-apps/plugin-store";
 import { GROUPMIX_PROJECT_EXTENSION, LEGACY_GROUPMIX_PROJECT_EXTENSION } from "../constants/fileFormats";
 import type { ProjectState } from "../types/project";
+
+type GroupMixDesktopApi = NonNullable<Window["groupmixDesktop"]>;
 
 export const PROJECT_FILE_FILTER = {
   name: "GroupMix Project",
@@ -13,43 +12,38 @@ export const LEGACY_PROJECT_FILE_FILTER = {
   extensions: [LEGACY_GROUPMIX_PROJECT_EXTENSION]
 };
 
-const store = new LazyStore("groupmix-state.json");
-
 export function isDesktopRuntime(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  return typeof window !== "undefined" && Boolean(window.groupmixDesktop);
+}
+
+function getDesktopApi(): GroupMixDesktopApi {
+  if (!isDesktopRuntime() || !window.groupmixDesktop) {
+    throw new Error("Native desktop APIs are available in the desktop app.");
+  }
+
+  return window.groupmixDesktop;
 }
 
 export async function pickProjectToOpen(): Promise<string | null> {
-  const selected = await open({
-    multiple: false,
-    directory: false,
-    filters: [PROJECT_FILE_FILTER, LEGACY_PROJECT_FILE_FILTER]
-  });
-
-  return typeof selected === "string" ? selected : null;
+  return getDesktopApi().pickProjectToOpen();
 }
 
 export async function pickProjectSavePath(defaultName: string): Promise<string | null> {
-  return save({
-    defaultPath: `${defaultName}.${GROUPMIX_PROJECT_EXTENSION}`,
-    filters: [PROJECT_FILE_FILTER]
-  });
+  return getDesktopApi().pickProjectSavePath(defaultName);
 }
 
 export async function readProjectFile(path: string): Promise<string> {
-  return invoke<string>("read_project_file", { path });
+  return getDesktopApi().readProjectFile(path);
 }
 
 export async function writeProjectFile(path: string, contents: string): Promise<string> {
-  return invoke<string>("write_project_file", { path, contents });
+  return getDesktopApi().writeProjectFile(path, contents);
 }
 
 export async function loadLastDesktopProject(): Promise<ProjectState | null> {
-  const value = await store.get<ProjectState>("lastProject");
-  return value ?? null;
+  return getDesktopApi().loadLastProject();
 }
 
 export async function saveLastDesktopProject(project: ProjectState): Promise<void> {
-  await store.set("lastProject", project);
-  await store.save();
+  await getDesktopApi().saveLastProject(project);
 }

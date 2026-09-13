@@ -4,7 +4,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "server/dist", "node_modules", "src-tauri/target"] },
+  { ignores: [".cargo-home", "dist", "release", "release-*", "server/dist", "node_modules", "src-tauri", "src-tauri/target"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -23,9 +23,27 @@ export default tseslint.config(
       globals: {
         AudioContext: "readonly",
         WebSocket: "readonly",
+        console: "readonly",
         crypto: "readonly",
         document: "readonly",
         window: "readonly"
+      }
+    }
+  },
+  {
+    files: ["electron/**/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off"
+    },
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: {
+        __dirname: "readonly",
+        console: "readonly",
+        crypto: "readonly",
+        process: "readonly",
+        require: "readonly",
+        URL: "readonly"
       }
     }
   }

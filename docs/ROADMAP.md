@@ -13,7 +13,7 @@
 - Mock multi-user presence
 - WebSocket operation scaffold
 - Fresh DAW top bar reset with app/session identity, PAT/SONG mode, transport controls, BPM, metronome placeholder, song position, save status, connection status, and collaborator indicators
-- Tauri desktop shell with native window metadata
+- Electron desktop shell with native window metadata
 - `.gmxp` project file scaffolding through native dialogs, with legacy `.groupmix` read compatibility
 - Desktop app-data autosave while preserving browser fallback data
 

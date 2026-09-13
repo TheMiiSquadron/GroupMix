@@ -23,7 +23,7 @@ import {
   pickProjectToOpen,
   readProjectFile,
   writeProjectFile
-} from "./desktop/tauri";
+} from "./desktop";
 import { isLegacyProjectPath, toCurrentProjectPath } from "./constants/fileFormats";
 import { useAudioEngine } from "./hooks/useAudioEngine";
 import { useCpuMeter } from "./hooks/useCpuMeter";
@@ -271,7 +271,7 @@ export default function App() {
   const hiddenPanels = (Object.entries(layout.visibility) as [WorkspacePanel, boolean][])
     .filter(([, visible]) => !visible)
     .map(([panel]) => panel);
-  const hiddenPanelButtons = hiddenPanels.filter((panel) => panel !== "mixer");
+  const hiddenPanelButtons = hiddenPanels.filter((panel) => panel !== "mixer" && panel !== "pianoRoll");
 
   const beginPanelResize = useCallback((panel: "browser" | "channelRack" | "patternList", event: React.PointerEvent) => {
     const workspace = workspaceRef.current;
@@ -544,6 +544,8 @@ export default function App() {
                 }}
                 onRenameChannel={(channelId, name) => dispatchSynced({ type: "rename-channel", channelId, name })}
                 onChannelColorChange={(channelId, color) => dispatchSynced({ type: "set-channel-color", channelId, color })}
+                onChannelPanChange={(channelId, pan) => dispatchSynced({ type: "set-channel-pan", channelId, pan })}
+                onChannelVolumeChange={(channelId, volume) => dispatchSynced({ type: "set-channel-volume", channelId, volume })}
                 onHint={setHoverHint}
                 onHintClear={clearHint}
               />
@@ -590,15 +592,15 @@ export default function App() {
             stepsPerBar={project.stepsPerBar}
             tracks={project.tracks}
           />
-          {layout.visibility.pianoRoll && openPianoRollPattern ? (
-            <PianoRollPanel
-              pattern={openPianoRollPattern}
-              onClose={() => setPanelVisible("pianoRoll", false)}
-              onHint={setHoverHint}
-              onHintClear={clearHint}
-            />
-          ) : null}
         </div>
+        {layout.visibility.pianoRoll && openPianoRollPattern ? (
+          <PianoRollPanel
+            pattern={openPianoRollPattern}
+            onClose={() => setPanelVisible("pianoRoll", false)}
+            onHint={setHoverHint}
+            onHintClear={clearHint}
+          />
+        ) : null}
         {layout.visibility.mixer ? (
           <MixerPanel onClose={() => setPanelVisible("mixer", false)} onHint={setHoverHint} onHintClear={clearHint} />
         ) : null}
