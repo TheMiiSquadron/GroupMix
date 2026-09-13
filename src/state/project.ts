@@ -7,7 +7,7 @@ import type {
   Track,
   TrackColor
 } from "../types/project";
-import { createPattern, deletePatternDependencies } from "./patterns";
+import { createPattern, deletePatternDependencies, normalizeNoteEvents } from "./patterns";
 
 export const NOTE_NAMES = ["C", "D", "E", "F", "G", "A", "B"];
 export const TOTAL_STEPS = 16;
@@ -409,7 +409,7 @@ export function applyOperation(project: ProjectState, operation: ProjectOperatio
 export function normalizeProject(project: ProjectState): ProjectState {
   const patterns = (project.patterns ?? [createPattern(0, { id: "pattern-1" })]).map((pattern) => ({
     ...pattern,
-    notes: pattern.notes ?? []
+    notes: normalizeNoteEvents(pattern.notes)
   }));
   const channels = (project.channels ?? [createChannel(0)]).map((channel, index) => ({
     ...channel,

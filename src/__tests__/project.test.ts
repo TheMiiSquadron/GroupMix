@@ -9,6 +9,15 @@ import { parseProjectFile, serializeProjectFile } from "../persistence/projectFi
 import { createPattern, getNearestPatternIdAfterDeletion, getPatternIdAfterDeletion } from "../state/patterns";
 import { getAudibleClips, getAudibleTracks } from "../state/playback";
 import { applyOperation, createChannel, createDefaultProject, createTrack, pitchToFrequency } from "../state/project";
+import type { NoteEvent } from "../types/workspace";
+
+const noteEvent: NoteEvent = {
+  id: "note-1",
+  pitch: 60,
+  startTick: 0,
+  durationTicks: 120,
+  velocity: 0.8
+};
 
 describe("project operations", () => {
   it("defines current and reserved GroupMix file extensions", () => {
@@ -163,9 +172,9 @@ describe("project operations", () => {
     const project = {
       ...createDefaultProject(),
       patterns: [
-        { id: "pattern-a", name: "Pattern A", color: "#111111", notes: ["a"] },
-        { id: "pattern-b", name: "Pattern B", color: "#222222", notes: ["b"] },
-        { id: "pattern-c", name: "Pattern C", color: "#333333", notes: ["c"] }
+        { id: "pattern-a", name: "Pattern A", color: "#111111", notes: [{ ...noteEvent, id: "note-a" }] },
+        { id: "pattern-b", name: "Pattern B", color: "#222222", notes: [{ ...noteEvent, id: "note-b" }] },
+        { id: "pattern-c", name: "Pattern C", color: "#333333", notes: [{ ...noteEvent, id: "note-c" }] }
       ],
       patternClips: []
     };
@@ -210,7 +219,7 @@ describe("project operations", () => {
     const fallbackPattern = createPattern(0, { id: "pattern-fallback" });
     const project = {
       ...createDefaultProject(),
-      patterns: [{ id: "pattern-only", name: "Only Pattern", color: "#111111", notes: ["note"] }],
+      patterns: [{ id: "pattern-only", name: "Only Pattern", color: "#111111", notes: [noteEvent] }],
       patternClips: [{ id: "clip-only", patternId: "pattern-only", trackNumber: 1, startMeasure: 1, lengthMeasures: 1 }]
     };
     const next = applyOperation(project, {
@@ -248,6 +257,33 @@ describe("project operations", () => {
 
     expect(restored.patterns.map((pattern) => pattern.id)).toEqual(["pattern-a"]);
     expect(restored.patternClips).toEqual([]);
+  });
+
+  it("normalizes real note events and drops legacy placeholder notes when loading", () => {
+    const project = createDefaultProject();
+    const restored = parseProjectFile(JSON.stringify({
+      app: "GroupMix",
+      formatVersion: 1,
+      savedAt: new Date().toISOString(),
+      project: {
+        ...project,
+        patterns: [
+          {
+            id: "pattern-a",
+            name: "Pattern A",
+            color: "#111111",
+            notes: [
+              { ...noteEvent, pitch: 130, startTick: 1.4, durationTicks: 0, velocity: 1.4 },
+              "legacy-placeholder"
+            ]
+          }
+        ]
+      }
+    }));
+
+    expect(restored.patterns[0].notes).toEqual([
+      { ...noteEvent, pitch: 127, startTick: 1, durationTicks: 1, velocity: 1 }
+    ]);
   });
 
   it("moves, renames, and recolors playlist pattern clips without changing other clips", () => {

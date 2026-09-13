@@ -1,6 +1,39 @@
-import type { PatternClip, PatternItem } from "../types/workspace";
+import type { NoteEvent, PatternClip, PatternItem } from "../types/workspace";
 
 export const DEFAULT_PATTERN_COLOR = "#485156";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export function isNoteEvent(value: unknown): value is NoteEvent {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.pitch === "number" &&
+    Number.isFinite(value.pitch) &&
+    typeof value.startTick === "number" &&
+    Number.isFinite(value.startTick) &&
+    typeof value.durationTicks === "number" &&
+    Number.isFinite(value.durationTicks) &&
+    typeof value.velocity === "number" &&
+    Number.isFinite(value.velocity)
+  );
+}
+
+export function normalizeNoteEvents(notes: unknown): NoteEvent[] {
+  if (!Array.isArray(notes)) {
+    return [];
+  }
+
+  return notes.filter(isNoteEvent).map((note) => ({
+    ...note,
+    pitch: Math.round(Math.min(127, Math.max(0, note.pitch))),
+    startTick: Math.max(0, Math.round(note.startTick)),
+    durationTicks: Math.max(1, Math.round(note.durationTicks)),
+    velocity: Math.min(1, Math.max(0, note.velocity))
+  }));
+}
 
 export function createPattern(index: number, overrides: Partial<PatternItem> = {}): PatternItem {
   return {

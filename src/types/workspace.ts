@@ -1,8 +1,16 @@
+export interface NoteEvent {
+  id: string;
+  pitch: number;
+  startTick: number;
+  durationTicks: number;
+  velocity: number;
+}
+
 export interface PatternItem {
   id: string;
   name: string;
   color: string;
-  notes: unknown[];
+  notes: NoteEvent[];
 }
 
 export interface PatternClip {
